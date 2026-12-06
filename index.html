@@ -1,0 +1,717 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Liseuse Loup Solitaire</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Almendra:ital@0;1&family=EB+Garamond:ital,wght@0,400;0,600;1,400&family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,600;1,7..72,400&family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday game companion: calm for long reading, lively only where dice and combat happen
+   IDEA the Gallimard livre-jeu page beside its Feuille d'Aventure, kept on the Kaï green cloak
+   PICTURE the open paragraph itself: huge numeral, set text, choices as large buttons
+   COLOUR Kaï green band, white page (deep forest at night), gold for numbers and choices, red for wounds
+   TYPE Cinzel for numerals and titles + Literata for the text + Source Sans 3 for controls
+   LAYOUT laptop: page column left, sticky sheet right; phone: page full width, sheet in a bottom drawer */
+:root{color-scheme:light dark;--bg:light-dark(#3a2a1a,#140e08);--paper:light-dark(#f1e3c2,#2a2014);--ink:light-dark(#2b1d0e,#ecdcb8);--mut:light-dark(#6e5536,#b9a27a);--line:light-dark(#c9ad7a,#5a4528);--kai:light-dark(#1f3a28,#0e1d13);--kai2:light-dark(#2d5a3c,#8fcf9f);--gold:light-dark(#8a5a0b,#e5b856);--goldbg:light-dark(#e8d3a3,#3a2c17);--red:light-dark(#8e1f14,#f08a7a);--redbg:light-dark(#ecc9a8,#3d1d14);--fs:19px}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 "Source Sans 3",system-ui,sans-serif;overflow-x:clip}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.top{position:sticky;top:0;z-index:20;background:var(--kai);color:#eef6f0;display:flex;align-items:center;gap:8px;padding:8px max(16px,3vw);flex-wrap:wrap}
+.top h1{font:700 18px/1.1 Cinzel,serif;margin:0 auto 0 0;letter-spacing:.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:46vw}
+.tb{background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.22);color:#fff;border-radius:8px;min-height:40px;padding:0 12px;display:inline-flex;align-items:center;gap:6px}
+.tb:hover{background:rgba(255,255,255,.2)}
+.tb:disabled{opacity:.4;cursor:default}
+.jump{display:flex;gap:4px}
+.jump input{width:4.2em;border-radius:8px;border:1px solid rgba(255,255,255,.3);background:rgba(0,0,0,.18);color:#fff;padding:0 8px;min-height:40px;font-size:16px}
+.wrap{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:28px;max-width:1240px;margin:0 auto;padding:24px max(16px,3vw) 96px}
+.page{background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:clamp(20px,4vw,52px);max-width:760px;width:100%;justify-self:center}
+.num{font:700 clamp(64px,10vw,104px)/1 Cinzel,serif;color:var(--gold);margin:0 0 6px;display:flex;align-items:baseline;gap:14px}
+.num small{font:600 15px "Source Sans 3",sans-serif;color:var(--mut)}
+.txt{font:var(--fs)/1.7 Literata,Georgia,serif;max-width:66ch}
+.txt p{margin:0 0 .9em;hyphens:auto;text-align:justify}
+.txt h3{font:700 1.05em/1.3 Cinzel,serif;margin:1.4em 0 .5em;color:var(--kai2)}
+.txt figure{margin:1.2em 0;text-align:center}
+.txt img{max-width:100%;height:auto;border-radius:6px;mix-blend-mode:multiply}
+:root[data-theme=dark] .txt img{mix-blend-mode:normal;filter:invert(.88) hue-rotate(180deg)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .txt img{mix-blend-mode:normal;filter:invert(.88) hue-rotate(180deg)}}
+a.go{color:var(--gold);font-weight:700;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.foe{display:flex;align-items:center;gap:14px;flex-wrap:wrap;border:2px solid var(--red);background:var(--redbg);border-radius:12px;padding:12px 16px;margin:1em 0;font-family:"Source Sans 3",sans-serif}
+.foe b{font:700 18px/1.2 Cinzel,serif;margin-right:auto}
+.foe span{font-size:16px;white-space:nowrap}
+.btn{border:1px solid var(--line);background:var(--paper);border-radius:10px;min-height:44px;padding:8px 14px;font-weight:600}
+.btn:hover{border-color:var(--kai2)}
+.btn.pri{background:var(--kai2);border-color:var(--kai2);color:var(--paper)}
+.btn.red{background:var(--red);border-color:var(--red);color:var(--paper)}
+.btn.sm{min-height:36px;padding:4px 10px;font-size:15px}
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin:1em 0;padding:12px;border-radius:12px;background:var(--goldbg);align-items:center;font-size:15px}
+.acts strong{margin-right:4px}
+.choices{display:grid;gap:10px;margin-top:28px;border-top:1px solid var(--line);padding-top:20px}
+.choices h2,.side h2{font:700 15px/1.2 "Source Sans 3",sans-serif;color:var(--mut);margin:0 0 4px}
+.ch{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center;text-align:left;border:1px solid var(--line);background:var(--paper);border-radius:12px;padding:12px 14px;min-height:56px;font:16px/1.4 Literata,Georgia,serif}
+.ch:hover{border-color:var(--gold);background:var(--goldbg)}
+.ch .k{font:700 13px "Source Sans 3",sans-serif;color:var(--mut);border:1px solid var(--line);border-radius:6px;padding:1px 7px}
+.ch .n{font:700 24px Cinzel,serif;color:var(--gold)}
+.ch.locked{opacity:.55}
+.ch .why{display:block;font:600 13px "Source Sans 3",sans-serif;color:var(--red);margin-top:2px}
+.ch.seen .n::after{content:" ✓";font-size:14px;color:var(--kai2)}
+.end{margin-top:28px;padding:18px;border-radius:12px;text-align:center;font:600 18px Literata,serif}
+.end.win{background:var(--goldbg);color:var(--gold)}
+.end.lose{background:var(--redbg);color:var(--red)}
+.side{position:sticky;top:76px;align-self:start;max-height:calc(100vh - 92px);overflow:auto;background:var(--paper);border:1px solid var(--line);border-radius:14px}
+.tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));position:sticky;top:0;background:var(--paper);border-bottom:1px solid var(--line);z-index:2}
+.tabs button{border:0;background:none;min-height:46px;font-weight:600;color:var(--mut);border-bottom:3px solid transparent}
+.tabs button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--gold)}
+.pane{padding:16px;display:none}
+.pane.on{display:block}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px}
+.stat{border:1px solid var(--line);border-radius:12px;padding:10px;text-align:center}
+.stat label{display:block;font-size:13px;font-weight:700;color:var(--mut)}
+.stat .v{font:700 34px/1.1 Cinzel,serif}
+.stat .v small{font-size:18px;color:var(--mut)}
+.step{display:flex;justify-content:center;gap:6px;margin-top:4px}
+.step button{width:36px;height:36px;border-radius:50%;border:1px solid var(--line);background:var(--bg);font-weight:700;font-size:18px;line-height:1}
+.bar{height:8px;border-radius:4px;background:var(--line);overflow:hidden;margin-top:6px}
+.bar i{display:block;height:100%;background:var(--kai2);transition:width .3s}
+.bar.low i{background:var(--red)}
+.blk{margin:0 0 16px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{border:1px solid var(--line);background:var(--bg);border-radius:999px;padding:6px 12px;min-height:36px;font-size:15px}
+.chip[aria-pressed=true]{background:var(--kai2);border-color:var(--kai2);color:var(--paper);font-weight:600}
+.slots{display:grid;gap:6px}
+.slots input,.fld,select.fld,textarea.fld{width:100%;border:1px solid var(--line);background:var(--bg);border-radius:8px;padding:8px 10px;font-size:16px;min-height:40px}
+textarea.fld{min-height:90px;resize:vertical}
+.row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.row .grow{flex:1}
+.cnt{display:inline-flex;align-items:center;gap:6px}
+.cnt b{min-width:2ch;text-align:center;font:700 20px Cinzel,serif}
+.hint{font-size:14px;color:var(--mut);margin:4px 0 0}
+.grid10{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:3px;margin:10px 0}
+.grid10 span{aspect-ratio:1;display:grid;place-items:center;border-radius:4px;background:var(--bg);font:700 15px Cinzel,serif;transition:background .2s}
+.grid10 span.hit{background:var(--gold);color:var(--paper);transform:scale(1.15)}
+.big{font:700 72px/1 Cinzel,serif;color:var(--gold);text-align:center;margin:6px 0}
+.vs{display:grid;grid-template-columns:1fr auto 1fr;gap:8px;align-items:center;text-align:center;margin:10px 0}
+.vs .q{font:700 26px Cinzel,serif;color:var(--gold)}
+.vs .q small{display:block;font:600 12px "Source Sans 3",sans-serif;color:var(--mut)}
+.mods label{display:flex;gap:8px;align-items:center;min-height:36px;font-size:15px}
+.mods input[type=checkbox]{width:20px;height:20px;accent-color:var(--kai2)}
+.log{font-size:14px;margin:10px 0 0;padding:0;list-style:none;display:grid;gap:4px}
+.log li{display:grid;grid-template-columns:auto auto minmax(0,1fr);gap:8px;padding:6px 8px;background:var(--bg);border-radius:6px}
+.log .r{font-weight:700;color:var(--gold)}
+.path{display:flex;flex-wrap:wrap;gap:6px}
+.path button{border:1px solid var(--line);background:var(--bg);border-radius:8px;min-width:44px;min-height:36px;font:700 15px Cinzel,serif}
+.path button.cur{background:var(--gold);color:var(--paper);border-color:var(--gold)}
+.load{display:grid;place-items:center;text-align:center;gap:14px;border:2px dashed var(--line);border-radius:14px;padding:clamp(28px,6vw,64px) 20px}
+.load h2{font:700 clamp(28px,4vw,40px)/1.1 Cinzel,serif;margin:0;color:var(--kai2);text-wrap:balance}
+.load p{max-width:46ch;margin:0;color:var(--mut)}
+.load.drag{border-color:var(--gold);background:var(--goldbg)}
+.wiz{border:2px solid var(--gold);background:var(--goldbg);border-radius:12px;padding:12px;margin-bottom:16px}
+.wiz .row{justify-content:space-between;min-height:44px}
+.toast{position:fixed;left:50%;bottom:88px;transform:translateX(-50%);background:var(--kai);color:#fff;padding:10px 18px;border-radius:999px;font-weight:600;z-index:50;opacity:0;transition:opacity .25s;pointer-events:none}
+.toast.on{opacity:1}
+
+/* Comté : collines, bois et lanternes */
+:root{--bg:light-dark(#dfe6bf,#0c1611);--paper:light-dark(#fcf5df,#271f14);--ink:light-dark(#2e2313,#f0e3c3);--mut:light-dark(#6b5a3c,#c2ad85);--line:light-dark(#d8c79c,#5b4a2e);--kai:light-dark(#2f4a1f,#101c12);--kai2:light-dark(#4d7a2a,#a5cf72);--gold:light-dark(#a8700f,#ecbd55);--goldbg:light-dark(#f6e6b8,#3a2e17);--red:light-dark(#9a3a1c,#f29274);--redbg:light-dark(#f3dccb,#3e2116);--wood:light-dark(#8b5a2e,#6e4524);--wood2:light-dark(#6a4020,#4e2f17);--woodtx:#fbefd2;--grass:light-dark(#79a640,#2c4a26);--grass2:light-dark(#5e8d2f,#213a1d);--hill:light-dark(#a9c76a,#1d3320);--far:light-dark(#c9dc9a,#172a1c);--sky1:light-dark(#bfe1ee,#0b1426);--sky2:light-dark(#f5ecc8,#24304a);--sun:light-dark(#fff1b0,#f3ecd0);--straw:light-dark(#d8b25a,#5e4a22);--wall:light-dark(#f6ead0,#3b3122);--stone:light-dark(#e6dfcb,#514a3c);--stone2:light-dark(#c9c0a6,#3a3429);--onacc:light-dark(#fff,#14200d)}
+body{background:linear-gradient(180deg,var(--bg),color-mix(in srgb,var(--bg) 70%,var(--goldbg)))}
+.scene{display:block;width:100%;height:clamp(110px,17vw,210px);background:var(--sky1)}
+.scene svg{display:block;width:100%;height:100%}
+.scene .stars{opacity:0}.scene .win{opacity:.6}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .scene .stars{opacity:.9}:root:not([data-theme=light]) .scene .clouds{opacity:.15}:root:not([data-theme=light]) .scene .sunglow{opacity:.12}:root:not([data-theme=light]) .scene .win{opacity:1}}
+:root[data-theme=dark] .scene .stars{opacity:.9}:root[data-theme=dark] .scene .clouds{opacity:.15}:root[data-theme=dark] .scene .win{opacity:1}
+.scene .smoke path{animation:smoke 6s ease-in-out infinite;transform-origin:1017px 94px}
+@keyframes smoke{0%,100%{transform:translateX(0);opacity:.55}50%{transform:translateX(6px);opacity:.3}}
+.top{background:linear-gradient(180deg,var(--wood),var(--wood2));border-top:2px solid color-mix(in srgb,var(--wood) 60%,#000);border-bottom:2px solid color-mix(in srgb,var(--wood2) 60%,#000);box-shadow:0 4px 12px rgba(40,25,5,.25)}
+.top h1{font:400 23px/1.1 Almendra,"EB Garamond",serif;color:var(--woodtx);text-shadow:0 1px 0 rgba(0,0,0,.4)}
+.tb{background:rgba(255,240,200,.12);border:1px solid rgba(255,230,180,.35);border-radius:999px}
+.jump input{border-radius:999px;background:rgba(0,0,0,.2)}
+.page,.side{background:var(--paper);border:1px solid var(--line);border-radius:18px;box-shadow:0 2px 0 var(--line),0 18px 40px -18px rgba(60,40,10,.45)}
+.page{position:relative;padding-top:clamp(28px,4vw,48px)}
+.page::before,.page::after{content:"";position:absolute;width:120px;height:120px;pointer-events:none;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 120' fill='none' stroke='%237a9a3e' stroke-width='2.4' stroke-linecap='round'%3E%3Cpath d='M8 112C8 60 30 22 112 8'/%3E%3Cpath d='M20 80c-10-6-14-16-10-24 9 2 13 12 10 24zM34 52c-6-10-4-20 4-26 6 7 4 18-4 26zM58 30c-2-11 4-20 14-22 2 9-4 18-14 22zM88 14c4-6 12-8 20-6'/%3E%3Ccircle cx='14' cy='98' r='3.5' fill='%23e7a43a' stroke='none'/%3E%3Ccircle cx='46' cy='38' r='3' fill='%23d9603a' stroke='none'/%3E%3Ccircle cx='96' cy='12' r='3' fill='%23e7a43a' stroke='none'/%3E%3C/svg%3E") no-repeat;opacity:.85}
+.page::before{right:6px;top:6px;transform:scaleX(-1)}
+.page::after{left:6px;bottom:6px;transform:scaleY(-1)}
+.num{display:flex;align-items:center;gap:16px;margin:0 0 18px}
+.stone{display:grid;place-items:center;width:clamp(84px,12vw,108px);height:clamp(98px,14vw,126px);border-radius:999px 999px 10px 10px;background:radial-gradient(circle at 30% 25%,rgba(255,255,255,.35),transparent 45%),linear-gradient(160deg,var(--stone),var(--stone2));color:var(--ink);font:400 clamp(36px,5.6vw,50px)/1 Almendra,serif;text-shadow:0 1px 0 rgba(255,255,255,.35),0 -1px 0 rgba(0,0,0,.25);box-shadow:inset 0 0 0 1px rgba(0,0,0,.12),0 6px 12px -4px rgba(40,25,5,.4);position:relative;flex:none;padding-bottom:10px}
+.stone::after{content:"";position:absolute;left:-10px;right:-10px;bottom:-4px;height:18px;border-radius:50% 50% 8px 8px;background:radial-gradient(ellipse at 50% 100%,var(--grass) 0 60%,transparent 62%)}
+.num small{font:italic 400 18px/1.3 "EB Garamond",serif;color:var(--mut)}
+.num .intro{font:400 clamp(32px,5vw,46px)/1.05 Almendra,serif;color:var(--kai2)}
+.txt{font:calc(var(--fs) + 1px)/1.7 "EB Garamond",Literata,Georgia,serif}
+.txt p:first-child::first-letter{font:400 3.1em/.8 Almendra,serif;float:left;margin:.1em .1em 0 0;color:var(--kai2)}
+.txt h3{font:400 1.3em/1.2 Almendra,serif;color:var(--kai2)}
+.txt img{mix-blend-mode:multiply;border-radius:10px}
+:root[data-theme=dark] .txt img{filter:sepia(.5) invert(.86) hue-rotate(180deg)}
+a.go{color:var(--red);text-decoration-style:wavy;text-decoration-thickness:1px}
+.foe{background:linear-gradient(135deg,var(--redbg),color-mix(in srgb,var(--redbg) 60%,var(--paper)));border:0;border-left:8px solid var(--red);border-radius:12px;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--red) 40%,transparent)}
+.foe b{font:400 23px Almendra,serif;color:var(--red)}
+.choices{border-top:0;padding-top:8px;gap:12px;position:relative;padding-left:22px}
+.choices::before{content:"";position:absolute;left:6px;top:36px;bottom:-6px;width:10px;border-radius:4px;background:repeating-linear-gradient(180deg,var(--wood) 0 14px,var(--wood2) 14px 16px)}
+.choices h2,.side h2{font:400 21px/1.2 Almendra,serif;color:var(--kai2);margin-left:-22px}
+.side h2{margin-left:0;font-size:19px}
+.ch{border:0;border-radius:6px 0 0 6px;clip-path:polygon(0 0,calc(100% - 26px) 0,100% 50%,calc(100% - 26px) 100%,0 100%);padding:14px 40px 14px 16px;color:var(--woodtx);background:repeating-linear-gradient(176deg,rgba(255,255,255,.05) 0 3px,rgba(0,0,0,.06) 3px 7px),linear-gradient(180deg,var(--wood),var(--wood2));font:18px/1.35 "EB Garamond",serif;text-shadow:0 1px 0 rgba(0,0,0,.35);transition:transform .15s}
+.ch:nth-child(odd){margin-right:14px}.ch:nth-child(even){margin-right:4px}
+.ch:hover{transform:translateX(6px);background:repeating-linear-gradient(176deg,rgba(255,255,255,.08) 0 3px,rgba(0,0,0,.05) 3px 7px),linear-gradient(180deg,color-mix(in srgb,var(--wood) 85%,#fff),var(--wood))}
+.ch .k{border:1px solid rgba(255,235,190,.5);color:var(--woodtx);border-radius:50%;width:28px;height:28px;display:grid;place-items:center;padding:0}
+.ch .n{font:400 30px Almendra,serif;color:#ffd77a}
+.ch .why{color:#ffc9b5}
+.ch.locked{filter:saturate(.3);opacity:.7}
+.ch.seen .n::after{color:#c9f09a}
+.end.win{background:var(--goldbg);color:var(--gold);font-family:Almendra,serif;font-size:22px;border-radius:14px}
+.end.lose{border-radius:14px}
+.dead{display:block;width:100%;border:2px solid var(--red);cursor:pointer;font:400 24px Almendra,serif}
+.dead small{display:block;font:600 14px "Source Sans 3",sans-serif;margin-top:4px;text-decoration:underline}
+.dead:hover{filter:brightness(1.08)}
+.btn{border-radius:999px;background:var(--paper);border:1px solid var(--line)}
+.btn.pri{background:linear-gradient(180deg,color-mix(in srgb,var(--kai2) 85%,#fff),var(--kai2));border-color:var(--kai2);color:var(--onacc)}
+.btn.red{background:var(--red);border-color:var(--red);color:var(--onacc)}
+.acts{background:var(--goldbg);border:0;border-radius:14px}
+.side{border-radius:18px;background:linear-gradient(var(--paper),var(--paper)) padding-box,linear-gradient(180deg,var(--wood),var(--wood2)) border-box;border:6px solid transparent}
+.tabs{background:var(--paper);border-bottom:2px dashed var(--line)}
+.tabs button{font:400 18px Almendra,serif}
+.tabs button[aria-selected=true]{border-bottom-color:var(--kai2);color:var(--kai2)}
+.stat{border:0;border-radius:16px;background:var(--goldbg);box-shadow:inset 0 0 0 1px var(--line)}
+.stat label{font:400 16px Almendra,serif;color:var(--mut)}
+.stat .v{font:400 38px/1.1 Almendra,serif;color:var(--ink)}
+.blk{border-top:2px dashed var(--line);padding-top:12px}
+.slots input,.fld{background:transparent;border:0;border-bottom:1px solid var(--line);border-radius:0;font-family:"EB Garamond",serif;font-size:18px}
+.chip{background:var(--paper);border-color:var(--line);font-family:"EB Garamond",serif;font-size:16px}
+.chip[aria-pressed=true]{background:var(--kai2);border-color:var(--kai2);color:var(--onacc)}
+.wiz{background:var(--goldbg);border:0;border-radius:14px}
+.grid10{gap:3px;border:0}
+.grid10 span{border-radius:50%;background:var(--goldbg);border:0;font:400 17px Almendra,serif}
+.grid10 span.hit{background:var(--kai2);color:var(--onacc)}
+.big,.vs .q{font-family:Almendra,serif;font-weight:400;color:var(--kai2)}
+.bar i{background:linear-gradient(90deg,var(--grass2),var(--grass))}
+.load{border:2px dashed var(--line);border-radius:18px}
+.load h2{font-family:Almendra,serif;font-weight:400;color:var(--kai2)}
+.mob{background:linear-gradient(180deg,var(--wood),var(--wood2));border-top:2px solid color-mix(in srgb,var(--wood2) 60%,#000)}
+.mob button,.mob button b{color:var(--woodtx)}
+.mob button b{font-family:Almendra,serif}
+.toast{background:var(--kai2);color:var(--onacc);border-radius:999px}
+.log li{background:var(--goldbg)}
+.path button{background:var(--goldbg);border-radius:50%;border:0;font:400 16px Almendra,serif;width:44px;height:44px}
+.path button.cur{background:var(--kai2);color:var(--onacc)}
+@media(max-width:600px){.page::before,.page::after{width:76px;height:76px;background-size:contain}.ch{font-size:17px}.choices{padding-left:16px}.choices::before{width:7px;left:3px}}
+.tuto{display:none;position:fixed;inset:0;z-index:60;background:rgba(18,28,10,.66);backdrop-filter:blur(3px);padding:max(12px,3vh) 12px;overflow:auto}
+.tuto.on{display:grid;place-items:start center}
+.tcard{width:min(720px,100%);background:linear-gradient(var(--paper),var(--paper)) padding-box,linear-gradient(180deg,var(--wood),var(--wood2)) border-box;color:var(--ink);border:8px solid transparent;box-shadow:0 20px 50px rgba(0,0,0,.5);border-radius:22px;padding:clamp(20px,4vw,40px)}
+.tdots{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:14px}
+.tdots span:not(.tst){width:26px;height:6px;border-radius:3px;background:var(--line)}
+.tdots .done{background:var(--kai2)!important}.tdots .cur{background:var(--gold)!important}
+.tst{font:400 15px "Almendra",serif;color:var(--mut);margin-left:6px}
+.tbody h2{font:400 clamp(28px,5vw,38px)/1.1 "Almendra",serif;color:var(--red);margin:0 0 .5em}
+.tbody p{text-align:left;margin:0 0 .8em}
+.tbody p:first-child::first-letter{float:none;font:inherit;color:inherit;margin:0}
+.tbody .hint{font-family:"Source Sans 3",sans-serif}
+.tg{max-width:340px;margin:12px auto}
+.troll{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;border:0;border-radius:16px;box-shadow:inset 0 0 0 1px var(--line);padding:10px 14px;margin:10px 0 18px;background:var(--goldbg);font-family:"Source Sans 3",sans-serif}
+.tl{font:400 15px "Almendra",serif;color:var(--mut)}
+.tv{font:400 34px/1.1 "Almendra",serif;color:var(--red)}
+.tdisc{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px;margin:12px 0}
+.tdc{text-align:left;border:1px solid var(--line);background:var(--paper);border-radius:14px;padding:10px 12px;display:grid;gap:4px;font:15px/1.35 "EB Garamond",serif}
+.tdc b{font:400 18px "Almendra",serif;color:var(--kai2)}
+.tdc[aria-pressed=true]{background:var(--goldbg);border-color:var(--kai2);box-shadow:inset 0 0 0 2px var(--kai2)}
+.tdc[aria-pressed=true] b::before{content:"✓ "}
+.tcount{display:inline-block;font:700 15px "Source Sans 3",sans-serif;background:var(--kai2);color:var(--onacc);border-radius:999px;padding:1px 10px}
+.tbox{border:0;border-radius:14px;background:var(--goldbg);padding:10px 14px;margin:12px 0;font-size:.92em}
+.tbox p{margin:0 0 .5em}.tbox ul{margin:.3em 0 0;padding-left:1.2em}
+.tsteps{padding-left:1.3em}.tsteps li{margin-bottom:.5em}
+.trecap{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:10px 0}
+.tnav{display:flex;align-items:center;gap:10px;margin-top:18px;border-top:1px solid var(--line);padding-top:14px;flex-wrap:wrap}
+.tnav .btn.pri{margin-left:auto}
+.terr{color:var(--red);font-weight:600;font-size:15px}
+.terr:empty{display:none}
+.tbody h2,.tv{color:var(--kai2)}
+@media(max-width:600px){.terr{order:-1;flex-basis:100%}}
+.mob{display:none}
+.scrim{display:none}
+@media(max-width:900px){
+.wrap{grid-template-columns:minmax(0,1fr);padding-bottom:110px}
+.side{position:fixed;left:0;right:0;bottom:0;top:auto;max-height:82vh;border-radius:16px 16px 0 0;z-index:40;transform:translateY(105%);transition:transform .25s;box-shadow:0 -8px 30px rgba(0,0,0,.25)}
+.side.open{transform:none}
+.scrim.open{display:block;position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:35}
+.mob{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));position:fixed;left:0;right:0;bottom:0;z-index:30;background:linear-gradient(180deg,var(--wood),var(--wood2));padding:6px 8px calc(6px + env(safe-area-inset-bottom,0px))}
+.mob button{background:none;border:0;color:#eef6f0;min-height:48px;font-weight:600;font-size:14px;display:grid;justify-items:center;gap:0}
+.mob button b{font:700 18px Cinzel,serif}
+.jump,.hide-s,#bBack{display:none}
+.top{flex-wrap:nowrap}
+.txt p{hyphens:manual}
+.top h1{max-width:60vw}
+}
+@media(max-width:600px){.page{padding:20px 16px;border-radius:10px}.txt p{text-align:left}.wrap{padding-left:10px;padding-right:10px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<div class="scene" aria-hidden="true"><svg viewBox="0 0 1600 210" preserveAspectRatio="xMidYMax slice">
+<defs><linearGradient id="sk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--sky1)"/><stop offset="1" style="stop-color:var(--sky2)"/></linearGradient>
+<g id="tr"><rect x="-4" y="0" width="8" height="26" style="fill:var(--wood2)"/><circle cx="0" cy="-8" r="22" style="fill:var(--grass2)"/><circle cx="-12" cy="2" r="15" style="fill:var(--grass2)"/><circle cx="13" cy="0" r="16" style="fill:var(--grass2)"/><circle cx="-5" cy="-16" r="12" style="fill:var(--grass)" opacity=".7"/></g>
+<g id="cl"><ellipse cx="0" cy="0" rx="46" ry="14" fill="#fff" opacity=".75"/><ellipse cx="22" cy="-8" rx="26" ry="14" fill="#fff" opacity=".75"/><ellipse cx="-20" cy="-5" rx="20" ry="11" fill="#fff" opacity=".75"/></g></defs>
+<rect width="1600" height="210" fill="url(#sk)"/>
+<g class="stars" fill="#fff"><circle cx="120" cy="30" r="1.4"/><circle cx="300" cy="18" r="1"/><circle cx="460" cy="44" r="1.3"/><circle cx="700" cy="22" r="1"/><circle cx="880" cy="40" r="1.5"/><circle cx="1010" cy="16" r="1"/><circle cx="1350" cy="36" r="1.2"/><circle cx="1500" cy="20" r="1"/><circle cx="560" cy="12" r="1.1"/></g>
+<circle cx="1260" cy="58" r="30" style="fill:var(--sun)"/><circle class="sunglow" cx="1260" cy="58" r="52" style="fill:var(--sun)" opacity=".25"/>
+<g class="clouds"><use href="#cl" x="260" y="52"/><use href="#cl" x="780" y="34" transform="scale(1)"/><use href="#cl" x="1450" y="70"/></g>
+<path d="M0 132 C160 96 300 104 440 124 C600 146 720 92 900 100 C1080 108 1180 136 1340 112 C1460 96 1540 104 1600 112 V210 H0Z" style="fill:var(--far)"/>
+<use href="#tr" transform="translate(330 106) scale(.55)"/><use href="#tr" transform="translate(980 98) scale(.5)"/><use href="#tr" transform="translate(1010 100) scale(.45)"/>
+<path d="M0 162 C140 128 280 132 420 152 C540 170 640 140 760 136 C900 132 980 160 1120 158 C1260 156 1400 130 1600 146 V210 H0Z" style="fill:var(--hill)"/>
+<path d="M560 210 C640 186 700 172 770 166 C840 160 880 150 900 142" fill="none" style="stroke:var(--goldbg)" stroke-width="14" stroke-linecap="round" opacity=".9"/>
+<path d="M600 210 C760 150 900 120 1040 124 C1160 128 1240 160 1320 210Z" style="fill:var(--grass)"/>
+<rect x="1012" y="100" width="11" height="22" rx="2" style="fill:var(--wood2)"/>
+<g class="smoke" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" opacity=".55"><path d="M1017 94 c-10 -10 10 -16 0 -26 c-10 -10 10 -16 0 -26"/></g>
+<rect x="940" y="136" width="96" height="42" rx="3" style="fill:var(--wall)"/>
+<path d="M926 142 Q988 86 1050 142 Q988 132 926 142Z" style="fill:var(--straw)"/><path d="M940 139 Q988 100 1036 139" fill="none" style="stroke:var(--wood)" stroke-width="2" opacity=".5"/>
+<path d="M978 178 v-20 a10 10 0 0 1 20 0 v20z" style="fill:var(--wood2)"/>
+<rect class="win" x="950" y="150" width="15" height="13" rx="2" fill="#f9e6a0"/><rect class="win" x="1011" y="150" width="15" height="13" rx="2" fill="#f9e6a0"/>
+<g style="stroke:var(--wood2)" stroke-width="1.5"><path d="M957.5 150v13M950 156.5h15M1018.5 150v13M1011 156.5h15"/></g>
+<g style="fill:var(--wood2)"><rect x="160" y="168" width="5" height="26"/><rect x="215" y="164" width="5" height="26"/><rect x="270" y="166" width="5" height="26"/><rect x="155" y="174" width="125" height="4"/><rect x="155" y="184" width="125" height="4"/></g>
+<use href="#tr" x="80" y="160"/><use href="#tr" transform="translate(1420 150) scale(1.3)"/><use href="#tr" x="1500" y="164"/>
+<path d="M0 196 C200 182 420 190 620 200 C900 212 1200 186 1600 194 V210 H0Z" style="fill:var(--grass2)"/>
+<g class="fl"><circle cx="70" cy="200" r="3" fill="#f2c94c"/><circle cx="120" cy="196" r="2.6" fill="#e86a4a"/><circle cx="390" cy="200" r="3" fill="#f7f0e0"/><circle cx="700" cy="204" r="2.6" fill="#f2c94c"/><circle cx="1180" cy="196" r="3" fill="#e86a4a"/><circle cx="1250" cy="200" r="2.6" fill="#f7f0e0"/><circle cx="1560" cy="198" r="3" fill="#f2c94c"/><circle cx="880" cy="190" r="2.6" fill="#e86a4a"/></g>
+</svg></div>
+<header class="top">
+  <h1 id="ttl">Loup Solitaire</h1>
+  <button class="tb" id="bBack" title="Revenir au paragraphe précédent (flèche gauche)" disabled>← Retour</button>
+  <form class="jump" id="fJump"><input id="iJump" inputmode="numeric" placeholder="n°" aria-label="Aller au paragraphe"><button class="tb">Aller</button></form>
+  <button class="tb hide-s" id="bIntro">Règles</button>
+  <button class="tb" id="bA" aria-label="Réduire le texte">A−</button>
+  <button class="tb" id="bAp" aria-label="Agrandir le texte">A+</button>
+</header>
+
+<div class="wrap">
+  <main id="main"></main>
+  <aside class="side" id="side">
+    <div class="tabs" role="tablist">
+      <button role="tab" data-t="sheet" aria-selected="true">Feuille</button>
+      <button role="tab" data-t="fight" aria-selected="false">Combat</button>
+      <button role="tab" data-t="dice" aria-selected="false">Hasard</button>
+      <button role="tab" data-t="path" aria-selected="false">Chemin</button>
+    </div>
+    <section class="pane on" id="p-sheet"></section>
+    <section class="pane" id="p-fight"></section>
+    <section class="pane" id="p-dice"></section>
+    <section class="pane" id="p-path"></section>
+  </aside>
+</div>
+<div class="scrim" id="scrim"></div>
+<nav class="mob" id="mob">
+  <button data-m="back"><b>←</b>Retour</button>
+  <button data-m="sheet"><b id="mEnd">–</b>Feuille</button>
+  <button data-m="fight"><b>⚔</b>Combat</button>
+  <button data-m="dice"><b>?</b>Hasard</button>
+</nav>
+<div class="toast" id="toast"></div>
+<input type="file" id="file" accept=".epub,application/epub+zip" hidden>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const rnd=()=>{const a=new Uint32Array(1);crypto.getRandomValues(a);return a[0]%10};
+
+/* ---------- Règles du jeu (tables du livre) ---------- */
+const HASARD=[[7,5,0,1,5,1,5,7,3,6],[3,6,4,3,9,3,9,2,8,1],[4,5,1,4,2,6,1,0,7,3],[0,1,7,2,5,0,2,8,9,2],[6,2,4,8,1,5,9,6,4,8],[9,0,1,7,9,0,3,1,3,9],[7,4,9,7,8,5,8,2,5,1],[0,5,4,6,7,7,0,4,8,6],[9,6,0,2,4,4,6,8,3,2],[2,8,5,6,3,8,3,7,0,9]];
+const K=99;// tué sur le coup
+const CRT_E=[[0,0,0,0,1,2,3,4,5,6,7,8,9],[0,0,0,1,2,3,4,5,6,7,8,9,10],[0,0,1,2,3,4,5,6,7,8,9,10,11],[0,1,2,3,4,5,6,7,8,9,10,11,12],[1,2,3,4,5,6,7,8,9,10,11,12,14],[2,3,4,5,6,7,8,9,10,11,12,14,16],[3,4,5,6,7,8,9,10,11,12,14,16,18],[4,5,6,7,8,9,10,11,12,14,16,18,K],[5,6,7,8,9,10,11,12,14,16,18,K,K],[6,7,8,9,10,11,12,14,16,18,K,K,K]];
+const CRT_L=[[K,K,8,6,6,5,5,5,4,4,4,3,3],[K,8,7,6,5,5,4,4,3,3,3,3,2],[8,7,6,5,5,4,4,3,3,3,2,2,2],[8,7,6,5,4,4,3,3,2,2,2,2,2],[7,6,5,4,4,3,2,2,2,2,2,2,1],[6,6,5,4,3,2,2,2,2,1,1,1,1],[5,5,4,3,2,2,1,1,1,0,0,0,0],[4,4,3,2,1,1,0,0,0,0,0,0,0],[3,3,2,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0,0,0,0]];
+const col=q=>q<=-11?0:q>=11?12:q===0?6:q<0?6-Math.ceil(-q/2):6+Math.ceil(q/2);
+const DISC=['Camouflage','Chasse','Sixième Sens','Orientation','Guérison','Maîtrise des armes','Bouclier psychique','Puissance psychique','Communication animale','Maîtrise psychique de la matière'];
+const DISC_RX={'Camouflage':/camouflage/i,'Chasse':/discipline[^.]{0,30}chasse|chasse\b[^.]{0,20}discipline/i,'Sixième Sens':/sixi[eè]me\s+sens/i,'Orientation':/discipline[^.]{0,30}orientation|orientation[^.]{0,20}discipline/i,'Guérison':/discipline[^.]{0,30}gu[ée]rison/i,'Maîtrise des armes':/ma[iî]trise\s+des\s+armes/i,'Bouclier psychique':/bouclier\s+psychique/i,'Puissance psychique':/puissance\s+psychique/i,'Communication animale':/communication\s+animale/i,'Maîtrise psychique de la matière':/ma[iî]trise\s+psychique/i};
+const ARMES=['Poignard','Lance','Masse d\'armes','Sabre','Marteau de guerre','Épée','Hache','Épée','Bâton','Glaive'];
+const DEPART=['Glaive','Épée','Casque','Deux Repas','Cotte de mailles','Masse d\'armes','Potion de Guérison','Bâton','Lance','Douze Couronnes'];
+const norm=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
+
+/* ---------- État sauvegardé ---------- */
+const KEY='ls-liseuse-v1';
+const blank=()=>({cs:0,endMax:0,end:0,disc:[],ws:'',weapons:['Hache',''],meals:1,pack:[],special:['Carte géographique'],gold:0,notes:'',made:false});
+let S={sheet:blank(),nav:{},fs:19,fight:null};
+try{const v=JSON.parse(localStorage.getItem(KEY));if(v&&v.sheet)S=Object.assign(S,v)}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+let B=null;// livre analysé
+const nav=()=>{const id=B?B.id:'_';return S.nav[id]||(S.nav[id]={cur:0,path:[0],visited:{},fought:{}})};
+
+/* ---------- Lecture du fichier EPUB (zip natif) ---------- */
+function zipIndex(buf){
+  const dv=new DataView(buf);let e=-1;
+  for(let i=buf.byteLength-22;i>=Math.max(0,buf.byteLength-65557);i--)if(dv.getUint32(i,true)===0x06054b50){e=i;break}
+  if(e<0)throw new Error('Ce fichier n\'est pas un epub valide.');
+  const n=dv.getUint16(e+10,true);let o=dv.getUint32(e+16,true);const files={};const td=new TextDecoder();
+  for(let k=0;k<n&&dv.getUint32(o,true)===0x02014b50;k++){
+    const m=dv.getUint16(o+10,true),cs=dv.getUint32(o+20,true),nl=dv.getUint16(o+28,true),el=dv.getUint16(o+30,true),cl=dv.getUint16(o+32,true),lo=dv.getUint32(o+42,true);
+    files[td.decode(new Uint8Array(buf,o+46,nl))]={m,cs,lo};o+=46+nl+el+cl;
+  }
+  return files;
+}
+async function zipRead(buf,f){
+  if(!f)return null;const dv=new DataView(buf);
+  const st=f.lo+30+dv.getUint16(f.lo+26,true)+dv.getUint16(f.lo+28,true);
+  const d=new Uint8Array(buf,st,f.cs);if(f.m===0)return d.slice();
+  const s=new Blob([d]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+  return new Uint8Array(await new Response(s).arrayBuffer());
+}
+const resolve=(base,rel)=>{const p=base.split('/');p.pop();for(const x of decodeURIComponent(rel.split('#')[0]).split('/')){if(x==='..')p.pop();else if(x&&x!=='.')p.push(x)}return p.join('/')};
+
+function inl(n){let s='';for(const c of n.childNodes){if(c.nodeType===3)s+=esc(c.nodeValue);else if(c.nodeType===1){const t=c.tagName.toLowerCase();if(/^(img|svg|image|script|style)$/.test(t))continue;const x=inl(c);if(/^(b|strong)$/.test(t))s+=x.trim()?'<b>'+x+'</b>':x;else if(/^(i|em)$/.test(t))s+=x.trim()?'<i>'+x+'</i>':x;else if(t==='br')s+=' ';else s+=x}}return s}
+const clean=s=>s.replace(/[\s\u00a0]+/g,' ');
+
+async function parseEpub(buf){
+  const Z=zipIndex(buf);const td=new TextDecoder();const dp=new DOMParser();
+  const txt=async p=>{const u=await zipRead(buf,Z[p]);return u?td.decode(u):''};
+  const cont=dp.parseFromString(await txt('META-INF/container.xml'),'application/xml');
+  const opfPath=cont.getElementsByTagNameNS('*','rootfile')[0].getAttribute('full-path');
+  const opf=dp.parseFromString(await txt(opfPath),'application/xml');
+  const title=(opf.getElementsByTagNameNS('*','title')[0]||{}).textContent||'Livre';
+  const man={};for(const it of opf.getElementsByTagNameNS('*','item'))man[it.getAttribute('id')]=resolve(opfPath,it.getAttribute('href'));
+  const spine=[...opf.getElementsByTagNameNS('*','itemref')].map(r=>man[r.getAttribute('idref')]).filter(Boolean);
+  const lines=[];const imgs={};
+  const addImg=async(path)=>{if(!imgs[path]){const u=await zipRead(buf,Z[path]);if(u)imgs[path]=URL.createObjectURL(new Blob([u],{type:/png$/i.test(path)?'image/png':/svg$/i.test(path)?'image/svg+xml':'image/jpeg'}))}if(imgs[path])lines.push({img:imgs[path]})};
+  for(const p of spine){
+    const doc=dp.parseFromString(await txt(p),'text/html');if(!doc.body)continue;
+    const blocks=[];
+    const walk=el=>{for(const c of el.children){const t=c.tagName.toLowerCase();
+      if(/^(p|h[1-6]|li|blockquote|pre|td)$/.test(t))blocks.push(c);
+      else if(/^(img|image|svg)$/.test(t))blocks.push(c);
+      else if(/^(script|style|br|hr)$/.test(t)){}
+      else if(c.querySelector('p,h1,h2,h3,h4,h5,h6,li,div,img,table'))walk(c);else blocks.push(c)}};
+    walk(doc.body);
+    for(const c of blocks){
+      const t=c.tagName.toLowerCase();
+      const pics=/^(img|image|svg)$/.test(t)?[c]:[...c.querySelectorAll('img,image')];
+      for(const im of pics){const src=im.getAttribute('src')||im.getAttribute('xlink:href')||im.getAttribute('href');if(src)await addImg(resolve(p,src))}
+      if(pics[0]===c)continue;
+      const text=clean(c.textContent).trim();if(!text)continue;
+      lines.push({html:clean(inl(c)).trim(),text,h:/^h[1-6]$/.test(t)});
+    }
+  }
+  // découpage en paragraphes numérotés
+  const secs={0:[]};let cur=secs[0],exp=1,prev='';
+  for(const L of lines){
+    if(L.img){cur.push(L);continue}
+    const m=L.text.match(/^(\d{1,3})\s*\.?$/);
+    if(m&&+m[1]===exp&&!/\b(au|aux|paragraphe)\s*$/i.test(prev)&&!/^HABILET/i.test(prev)){cur=secs[exp]=[];exp++;prev='';continue}
+    cur.push(L);prev=L.text;
+  }
+  const max=exp-1;
+  if(max<20)throw new Error('Je n\'ai pas trouvé de paragraphes numérotés dans ce livre ('+max+').');
+  const lens=lines.filter(l=>l.text).map(l=>l.text.length).sort((a,b)=>a-b);
+  const typ=lens[Math.floor(lens.length*.85)]||60;
+  const out={};for(let i=0;i<=max;i++)out[i]=build(secs[i]||[],typ,max);
+  let cover=null;for(const f in Z)if(/cover\.(jpe?g|png)$/i.test(f)){const u=await zipRead(buf,Z[f]);cover=URL.createObjectURL(new Blob([u]));break}
+  return{id:norm(title).replace(/[^a-z0-9]+/g,'-').slice(0,60),title:title.trim(),max,secs:out,cover};
+}
+
+const STAT=/^(.*?)\s*HABILET[ÉE]E?\s*[:.]?\s*(\d+)\s*ENDURANCE\s*[:.]?\s*(\d+)?\s*$/i;
+function build(lines,typ,max){
+  const blocks=[];let buf=null,pend=[];
+  const flush=()=>{if(buf){blocks.push({p:buf.html,t:buf.text});buf=null}for(const i of pend)blocks.push({img:i});pend=[]};
+  for(let i=0;i<lines.length;i++){
+    const L=lines[i];if(L.img){if(buf)pend.push(L.img);else blocks.push({img:L.img});continue}
+    let t=L.text;
+    let m=t.match(STAT);
+    if(m&&!m[3]&&lines[i+1]&&/^[:.\s]*\d+\s*$/.test(lines[i+1].text||'')){m[3]=lines[i+1].text.replace(/\D/g,'');i++}
+    if(m&&m[3]){flush();blocks.push({foes:[{name:m[1].trim()||'Ennemi',cs:+m[2],end:+m[3]}]});continue}
+    if(/^HABILET[ÉE]\s*:?\s*ENDURANCE\s*:?$/i.test(t)){
+      flush();const foes=[];
+      while(lines[i+3]&&lines[i+1].text&&!/^\d+$/.test(lines[i+1].text)&&/^\d+$/.test(lines[i+2].text||'')&&/^\d+$/.test(lines[i+3].text||'')){foes.push({name:lines[i+1].text,cs:+lines[i+2].text,end:+lines[i+3].text});i+=3}
+      if(foes.length){blocks.push({foes});continue}
+    }
+    if(!buf&&t.length<typ*.55&&!/[.,;:!?»)\-]$/.test(t)&&!/^\d+$/.test(t)&&lines[i+1]&&lines[i+1].text){blocks.push({h:L.html});continue}
+    if(!buf)buf={html:L.html,text:t};
+    else if(/[a-zà-ÿ]-$/.test(buf.text)&&/^[a-zà-ÿ]/.test(t)){buf.html=buf.html.replace(/\s+$/,'')+L.html;buf.text+=t}
+    else{buf.html+=' '+L.html;buf.text+=' '+t}
+    if(L.h||(t.length<typ*.8&&/[.!?»:)]\s*(<\/[bi]>)?$/.test(t)))flush();
+  }
+  flush();
+  // liens et choix
+  const rx=/\b(au|aux)((?:\s|<\/?[bi]>)*)(\d{1,3})(?![\d\wà-ÿ])/gi;
+  const choices=[];
+  for(const b of blocks){if(!b.p)continue;
+    b.p=b.p.replace(rx,(all,a,mid,n)=>(+n>=1&&+n<=max)?a+mid+'<a class="go" data-n="'+n+'" role="link" tabindex="0">'+n+'</a>':all);
+    const sents=b.t.split(/(?<=[.!?»])\s+(?=[A-ZÀ-ÝÉ«])/);
+    for(const s of sents){let last=0;const r2=/\b(au|aux)\s+(\d{1,3})(?![\d\wà-ÿ])/gi;let mm;
+      while((mm=r2.exec(s))){const n=+mm[2];if(n<1||n>max)continue;let lab=s.slice(last,mm.index+mm[0].length).replace(/^[\s,;.]+|^(ou|et|mais)\s+/gi,'').trim();last=mm.index+mm[0].length;
+        if(!choices.some(c=>c.n===n))choices.push({n,lab})}}
+  }
+  const all=blocks.map(b=>b.t||'').join(' ');
+  return{blocks,choices,dice:/table\s+de\s+hasard/i.test(all),meal:/\b(prendre|manger)\b[^.]{0,40}\bRepas\b|\bRepas\b[^.]{0,40}\b(manger|obligatoire)/i.test(all),
+    loss:[...all.matchAll(/perd(?:ez|re)\s+(\d+)\s+points?\s+d'ENDURANCE/gi)].map(x=>+x[1]),
+    gain:[...all.matchAll(/(?:gagn|r[ée]cup[ée]r|ajout)\w*\s+(\d+)\s+points?\s+d'ENDURANCE/gi)].map(x=>+x[1]),
+    gold:/Couronnes?/i.test(all)};
+}
+
+/* ---------- Stockage du livre dans le navigateur ---------- */
+const idb=()=>new Promise((ok,ko)=>{const r=indexedDB.open('ls-liseuse',1);r.onupgradeneeded=()=>r.result.createObjectStore('b');r.onsuccess=()=>ok(r.result);r.onerror=()=>ko(r.error)});
+async function idbSet(v){try{const d=await idb();d.transaction('b','readwrite').objectStore('b').put(v,'last')}catch(e){}}
+async function idbGet(){try{const d=await idb();return await new Promise(ok=>{const q=d.transaction('b').objectStore('b').get('last');q.onsuccess=()=>ok(q.result);q.onerror=()=>ok(null)})}catch(e){return null}}
+
+/* ---------- Rendu de la page ---------- */
+const main=$('#main');
+function showLoad(msg){
+  main.innerHTML=`<div class="page"><div class="load" id="drop"><h2>Ouvre ton livre-jeu</h2>
+  <p>Choisis le fichier epub de ton Loup Solitaire. Il est lu directement sur ton appareil : rien n'est envoyé en ligne, et il restera mémorisé dans ce navigateur pour la prochaine fois.</p>
+  <button class="btn pri" id="bOpen">Choisir le fichier epub</button><p class="hint">ou dépose-le ici</p>${msg?`<p style="color:var(--red)">${esc(msg)}</p>`:''}</div></div>`;
+  $('#bOpen').onclick=()=>$('#file').click();
+  const d=$('#drop');d.ondragover=e=>{e.preventDefault();d.classList.add('drag')};d.ondragleave=()=>d.classList.remove('drag');
+  d.ondrop=e=>{e.preventDefault();d.classList.remove('drag');const f=e.dataTransfer.files[0];if(f)openFile(f)};
+}
+async function openFile(f){
+  main.innerHTML='<div class="page"><p class="hint">Lecture du livre…</p></div>';
+  try{const buf=await f.arrayBuffer();B=await parseEpub(buf);idbSet({name:f.name,buf});start()}catch(e){showLoad(e.message||String(e))}
+}
+$('#file').onchange=e=>{const f=e.target.files[0];if(f)openFile(f);e.target.value=''};
+
+function start(){if(!S.sheet.made&&!T)setTimeout(openTuto,300);$('#ttl').textContent=B.title.replace(/\s*\(.*$/,'').replace(/\s+-\s+.*$/,'');render();renderSide()}
+
+function render(){
+  const N=nav(),n=N.cur,s=B.secs[n],sh=S.sheet;
+  if(!s){N.cur=0;return render()}
+  N.visited[n]=1;
+  let h=`<article class="page"><div class="num">${n===0?'<span class="intro">Avant de partir</span>':`<span class="stone">${n}</span><small>paragraphe<br>sur ${B.max}</small>`}</div><div class="txt">`;
+  if(n===0&&B.cover)h+=`<figure><img src="${B.cover}" alt="Couverture" style="max-height:340px"></figure>`;
+  for(const b of s.blocks){
+    if(b.img)h+=`<figure><img src="${b.img}" alt="" loading="lazy"></figure>`;
+    else if(b.h)h+=`<h3>${b.h}</h3>`;
+    else if(b.foes)h+=b.foes.map(f=>`<div class="foe"><b>${esc(f.name)}</b><span>Habileté <strong>${f.cs}</strong></span><span>Endurance <strong>${f.end}</strong></span><button class="btn red sm" data-foe='${esc(JSON.stringify(f))}'>⚔ Combattre</button></div>`).join('');
+    else h+=`<p>${b.p}</p>`;
+  }
+  h+='</div>';
+  if(n>0&&sh.made&&sh.end<=0)h+=`<button class="end lose dead" data-dead>Vous êtes mort.<small>Toucher pour recommencer l'aventure</small></button>`;
+  if(n>0){
+    const a=[];
+    if(s.dice)a.push(`<button class="btn sm" id="qDice">Tirer un chiffre</button><span id="qDiceR" class="cnt"></span>`);
+    if(s.meal)a.push(sh.disc.includes('Chasse')?`<span>Repas : la Chasse t'en dispense.</span>`:`<button class="btn sm" data-q="meal">Manger un Repas (${sh.meals})</button><button class="btn sm" data-q="hungry">Pas de Repas : −3</button>`);
+    for(const x of [...new Set(s.loss)])a.push(`<button class="btn sm" data-q="e-${x}">−${x} Endurance</button>`);
+    for(const x of [...new Set(s.gain)])a.push(`<button class="btn sm" data-q="e+${x}">+${x} Endurance</button>`);
+    if(a.length)h+=`<div class="acts"><strong>Actions</strong>${a.join('')}</div>`;
+  }
+  if(n===0)h+=`<div class="choices"><button class="ch" data-n="1"><span class="k">1</span><span>Commencer l'aventure</span><span class="n">1</span></button></div>`;
+  else if(s.choices.length){
+    h+=`<div class="choices"><h2>Que faites-vous ?</h2>`+s.choices.map((c,i)=>{
+      const need=DISC.find(d=>DISC_RX[d].test(c.lab)&&/ma[iî]trisez|poss[ée]dez|discipline/i.test(c.lab));
+      const lock=need&&!sh.disc.includes(need);
+      return `<button class="ch${lock?' locked':''}${N.visited[c.n]?' seen':''}" data-n="${c.n}"><span class="k">${i+1}</span><span>${esc(c.lab)}${lock?`<span class="why">Vous n'avez pas la discipline ${esc(need)}</span>`:''}</span><span class="n">${c.n}</span></button>`}).join('')+'</div>';
+  }else if(n===B.max)h+=`<div class="end win">Mission accomplie, Seigneur Kaï ! Pense à noter ta Feuille d'Aventure pour le tome suivant.</div>`;
+  else h+=`<div class="end lose">Votre aventure s'arrête ici.<div class="row" style="justify-content:center;margin-top:12px"><button class="btn" id="bRestart">Recommencer au 1</button><button class="btn" id="bUndo">Revenir au choix précédent</button></div></div>`;
+  h+='</article>';
+  main.innerHTML=h;
+  $('#bBack').disabled=N.path.length<2;
+  const r=$('#bRestart');if(r)r.onclick=restart;
+  const u=$('#bUndo');if(u)u.onclick=back;
+  const d=$('#qDice');if(d)d.onclick=()=>{const v=roll();$('#qDiceR').innerHTML=`→ <b>${v}</b>`};
+  save();renderPath();
+}
+
+function go(n,o={}){
+  const N=nav();n=+n;if(!B.secs[n])return toast('Paragraphe introuvable');
+  const sh=S.sheet;
+  if(o.heal!==false&&n!==N.cur&&N.cur>0&&sh.disc.includes('Guérison')&&sh.end>0&&sh.end<sh.endMax&&!N.fought[N.cur]){sh.end++;toast('+1 Endurance (Guérison)')}
+  N.cur=n;if(o.push!==false)N.path.push(n);
+  render();renderSheet();window.scrollTo({top:0});closeDrawer();
+}
+function restart(){const sh=S.sheet;sh.end=sh.endMax;S.fight=null;S.nav[B.id]={cur:0,path:[0],visited:{},fought:{}};save();renderFight();go(1,{heal:false});toast('Nouvelle tentative : Endurance restaurée')}
+document.addEventListener('click',e=>{if(B&&e.target.closest('[data-dead]'))restart()});
+function back(){const N=nav();if(N.path.length<2)return;N.path.pop();N.cur=N.path[N.path.length-1];render();window.scrollTo({top:0})}
+
+main.addEventListener('click',e=>{
+  const a=e.target.closest('[data-n]');if(a){go(a.dataset.n,{heal:a.dataset.n!=='1'||nav().cur!==0});return}
+  const f=e.target.closest('[data-foe]');if(f){startFight(JSON.parse(f.dataset.foe));return}
+  const q=e.target.closest('[data-q]');if(q){const sh=S.sheet,k=q.dataset.q;
+    if(k==='meal'){if(sh.meals>0){sh.meals--;toast('Repas mangé')}else{hurt(3);toast('Plus de Repas : −3 Endurance')}}
+    else if(k==='hungry'){hurt(3);toast('−3 Endurance')}
+    else{const v=+k.slice(2);k[1]==='-'?hurt(v):heal(v);toast((k[1]==='-'?'−':'+')+v+' Endurance')}
+    renderSheet();render()}
+});
+main.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches('a.go'))go(e.target.dataset.n)});
+const hurt=v=>{const sh=S.sheet;sh.end=Math.max(0,sh.end-v);if(sh.end===0)toast('Votre Endurance tombe à zéro…');save()};
+const heal=v=>{const sh=S.sheet;sh.end=Math.min(sh.endMax||99,sh.end+v);save()};
+
+/* ---------- Barre latérale ---------- */
+const side=$('#side'),scrim=$('#scrim');
+function tab(t){for(const b of document.querySelectorAll('.tabs button'))b.setAttribute('aria-selected',b.dataset.t===t);for(const p of document.querySelectorAll('.pane'))p.classList.toggle('on',p.id==='p-'+t)}
+document.querySelector('.tabs').onclick=e=>{const b=e.target.closest('button');if(b)tab(b.dataset.t)};
+const openDrawer=t=>{tab(t);side.classList.add('open');scrim.classList.add('open')};
+function closeDrawer(){side.classList.remove('open');scrim.classList.remove('open')}
+scrim.onclick=closeDrawer;
+$('#mob').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.m==='back')back();else if(side.classList.contains('open')&&document.querySelector(`.tabs [data-t=${b.dataset.m}]`).getAttribute('aria-selected')==='true')closeDrawer();else openDrawer(b.dataset.m)};
+
+function renderSide(){renderSheet();renderFight();renderDice();renderPath()}
+
+function renderSheet(){
+  const sh=S.sheet,el=$('#p-sheet');
+  const packN=Math.max(0,8-sh.meals);while(sh.pack.length<packN)sh.pack.push('');
+  const low=sh.endMax&&sh.end/sh.endMax<.35;
+  let h='';
+  if(!sh.made)h+=`<div class="wiz"><h2>Pas encore de héros</h2><p class="hint" style="margin-bottom:10px">Le tutoriel te guide pas à pas : caractéristiques, disciplines Kaï, équipement et règles du combat.</p><button class="btn pri" id="bTuto" style="width:100%">Créer mon Seigneur Kaï</button></div>`;
+  h+=`<div class="stats"><div class="stat"><label>Habileté</label><div class="v">${sh.cs}</div><div class="step"><button data-s="cs-">−</button><button data-s="cs+">+</button></div></div>
+  <div class="stat"><label>Endurance</label><div class="v">${sh.end}<small>/${sh.endMax}</small></div><div class="bar${low?' low':''}"><i style="width:${sh.endMax?Math.min(100,sh.end/sh.endMax*100):0}%"></i></div><div class="step"><button data-s="end-">−</button><button data-s="end+">+</button></div></div></div>
+  <div class="blk"><h2>Disciplines Kaï</h2><div class="chips">${DISC.map(d=>`<button class="chip" data-d="${esc(d)}" aria-pressed="${sh.disc.includes(d)}">${d}${d==='Maîtrise des armes'&&sh.ws&&sh.disc.includes(d)?' ('+esc(sh.ws)+')':''}</button>`).join('')}</div></div>
+  <div class="blk"><h2>Armes (2 au plus)</h2><div class="slots">${sh.weapons.map((w,i)=>`<input data-f="weapons.${i}" value="${esc(w)}" placeholder="Arme ${i+1}" aria-label="Arme ${i+1}">`).join('')}</div></div>
+  <div class="blk"><div class="row"><h2 class="grow">Couronnes d'or</h2><span class="cnt"><button class="btn sm" data-s="gold-">−</button><b>${sh.gold}</b><button class="btn sm" data-s="gold+">+</button></span></div><p class="hint">Bourse : 50 au plus.</p></div>
+  <div class="blk"><div class="row"><h2 class="grow">Sac à dos</h2><span class="cnt">Repas <button class="btn sm" data-s="meals-">−</button><b>${sh.meals}</b><button class="btn sm" data-s="meals+">+</button></span></div>
+  <div class="slots" style="margin-top:6px">${sh.pack.slice(0,packN).map((w,i)=>`<input data-f="pack.${i}" value="${esc(w)}" placeholder="Emplacement libre" aria-label="Objet ${i+1}">`).join('')}</div><p class="hint">8 objets, Repas compris.</p></div>
+  <div class="blk"><h2>Objets spéciaux</h2><div class="slots">${sh.special.map((w,i)=>`<input data-f="special.${i}" value="${esc(w)}" aria-label="Objet spécial ${i+1}">`).join('')}<button class="btn sm" data-s="spec+">+ Ajouter un objet spécial</button></div></div>
+  <div class="blk"><h2>Notes</h2><textarea class="fld" data-f="notes" placeholder="Indices, mots de passe, plans…">${esc(sh.notes)}</textarea></div>
+  <button class="btn" id="bNew" style="width:100%">Nouveau personnage</button>
+  <p class="hint" style="margin-top:12px">Livre : ${B?esc(B.title):'aucun'}. <a href="#" id="bOther" style="color:var(--kai2)">Ouvrir un autre epub</a></p>`;
+  el.innerHTML=h;$('#mEnd').textContent=sh.made?sh.end:'–';
+}
+const pS=$('#p-sheet');
+pS.addEventListener('click',e=>{
+  const sh=S.sheet,t=e.target;
+  if(t.id==='bOther'){e.preventDefault();$('#file').click();return}
+  if(t.id==='bNew'||t.id==='bTuto'){openTuto();return}
+  const d=t.closest('[data-d]');if(d){const x=d.dataset.d,i=sh.disc.indexOf(x);if(i>=0)sh.disc.splice(i,1);else sh.disc.push(x);save();renderSheet();renderFight();if(B)render();return}
+  const s=t.closest('[data-s]');if(s){const k=s.dataset.s;
+    if(k==='cs-')sh.cs--;if(k==='cs+')sh.cs++;if(k==='end-')sh.end=Math.max(0,sh.end-1);if(k==='end+')sh.end=Math.min(sh.endMax,sh.end+1);
+    if(k==='gold-')sh.gold=Math.max(0,sh.gold-1);if(k==='gold+')sh.gold=Math.min(50,sh.gold+1);
+    if(k==='meals-')sh.meals=Math.max(0,sh.meals-1);if(k==='meals+'){if(sh.meals+sh.pack.filter(Boolean).length<8)sh.meals++;else toast('Sac à dos plein')}
+    if(k==='spec+')sh.special.push('');
+    save();renderSheet();renderFight();if(k==='spec+'){const ins=pS.querySelectorAll('[data-f^="special."]');ins[ins.length-1].focus()}}
+});
+pS.addEventListener('input',e=>{const f=e.target.dataset.f;if(!f)return;const[a,i]=f.split('.');if(i!==undefined)S.sheet[a][+i]=e.target.value;else S.sheet[a]=e.target.value;save()});
+pS.addEventListener('change',e=>{if(e.target.dataset.f&&e.target.dataset.f.startsWith('special.')){S.sheet.special=S.sheet.special.filter((x,i)=>x.trim()||i===0);renderSheet()}if(e.target.dataset.f&&e.target.dataset.f.startsWith('weapons.'))renderFight()});
+
+
+/* ---------- Tutoriel de création ---------- */
+const DDESC={'Camouflage':'Te fondre dans le paysage pour échapper aux regards, ou passer pour un habitant en ville.','Chasse':'Tu trouves toujours à manger hors des déserts : plus besoin de Repas quand le livre exige de manger. Permet aussi de se déplacer sans bruit.','Sixième Sens':'Pressentir un danger, deviner les intentions d\'un inconnu ou la nature d\'un objet. Très souvent proposé dans les choix.','Orientation':'Toujours choisir le bon chemin, retrouver quelqu\'un ou quelque chose en ville, lire les traces.','Guérison':'+1 Endurance à chaque paragraphe traversé sans combat, sans dépasser ton total de départ. La liseuse l\'applique toute seule.','Maîtrise des armes':'+2 en Habileté quand tu combats avec une arme précise, tirée au sort. Avec la Hache, tu l\'as dès le départ.','Bouclier psychique':'Tu ne perds pas d\'Endurance quand une créature attaque ton esprit.','Puissance psychique':'Attaquer par la force de l\'esprit : +2 en Habileté, sauf contre les créatures qui y sont insensibles.','Communication animale':'Comprendre certains animaux et deviner les intentions des autres.','Maîtrise psychique de la matière':'Déplacer de petits objets par la seule concentration.'};
+const tutoEl=document.createElement('div');tutoEl.className='tuto';tutoEl.setAttribute('role','dialog');tutoEl.setAttribute('aria-modal','true');tutoEl.setAttribute('aria-label','Création du personnage');document.body.appendChild(tutoEl);
+let T=null;
+const STEPS=['Bienvenue','Habileté','Endurance','Disciplines','Équipement','Combat','Prêt'];
+function openTuto(){T={st:0,cs:null,end:null,gold:null,item:null,ws:null,disc:[],anim:null};tutoEl.classList.add('on');document.body.style.overflow='hidden';closeDrawer();renderTuto()}
+function closeTuto(){T=null;tutoEl.classList.remove('on');document.body.style.overflow=''}
+function tGrid(k){return `<div class="grid10 tg">${HASARD.flat().map((x,i)=>`<span class="${T.anim&&T.anim.k===k&&T.anim.i===i?'hit':''}">${x}</span>`).join('')}</div>`}
+function tRoll(k){if(T.anim&&T.anim.run)return;const a=new Uint32Array(1);crypto.getRandomValues(a);const fin=a[0]%100;
+  const red=matchMedia('(prefers-reduced-motion: reduce)').matches;let n=red?0:12;T.anim={k,i:fin,run:true};
+  const tick=()=>{if(!T)return;if(n-->0){T.anim.i=Math.floor(Math.random()*100);renderTuto();setTimeout(tick,55+(12-n)*8)}else{T.anim={k,i:fin,run:false};T[k]=HASARD[Math.floor(fin/10)][fin%10];renderTuto()}};tick()}
+function tRollRow(k,lab,f){const v=T[k];return `<div class="troll"><div><div class="tl">${lab}</div><div class="tv">${v===null?'?':f(v)}</div></div><button class="btn ${v===null?'pri':''}" data-tr="${k}">${v===null?'Pointer le crayon':'Relancer'}</button></div>`}
+function tNext(){const st=T.st;
+  if(st===1&&T.cs===null)return'Tire d\'abord ton Habileté.';if(st===2&&T.end===null)return'Tire d\'abord ton Endurance.';
+  if(st===3&&T.disc.length<5)return'Choisis encore '+(5-T.disc.length)+' discipline'+(5-T.disc.length>1?'s':'')+'.';
+  if(st===3&&T.disc.includes('Maîtrise des armes')&&T.ws===null)return'Tire au sort ton arme de prédilection.';
+  if(st===4&&(T.gold===null||T.item===null))return'Tire ta bourse et l\'objet trouvé.';return''}
+function itemEffect(it){return/Glaive|Épée|Masse|Bâton|Lance/.test(it)?'une arme de plus':it==='Casque'?'+2 Endurance':it==='Cotte de mailles'?'+4 Endurance':it==='Deux Repas'?'2 Repas de plus dans le sac':it==='Potion de Guérison'?'rend 4 Endurance une fois':'12 Couronnes de plus'}
+function renderTuto(){if(!T)return;const st=T.st;let b='';
+  if(st===0)b=`<h2>Tu es Loup Solitaire</h2><p>Les Maîtres des Ténèbres viennent de raser le monastère Kaï. Tu es le dernier Seigneur Kaï, et tu dois rejoindre la capitale pour prévenir le Roi.</p>
+  <p>Dans ce livre, c'est toi qui décides. Chaque paragraphe se termine par des choix numérotés : touche un choix et la liseuse t'emmène au bon paragraphe.</p>
+  <p>Avant de partir, on va créer ton héros en 5 étapes. Dans le livre, on tire les nombres en pointant un crayon les yeux fermés sur la <b>Table de Hasard</b>. Ici, la liseuse pointe pour toi, sur la même table.</p>`;
+  if(st===1)b=`<h2>Ton Habileté au combat</h2><p>Elle mesure ton adresse aux armes. En combat, on compare ton Habileté à celle de l'ennemi : plus l'écart est en ta faveur, plus tes coups portent.</p><p><b>Règle :</b> 10 + un chiffre de la Table de Hasard (0 compte pour zéro). Tu auras donc entre 10 et 19.</p>${tGrid('cs')}${tRollRow('cs','Habileté',v=>10+v)}`;
+  if(st===2)b=`<h2>Ton Endurance</h2><p>Ce sont tes points de vie. Tu en perds en combat, en tombant, en sautant un repas… À zéro, l'aventure s'arrête.</p><p>Tu pourras en regagner, mais jamais au-delà de ton total de départ.</p><p><b>Règle :</b> 20 + un chiffre de la Table, soit entre 20 et 29.</p>${tGrid('end')}${tRollRow('end','Endurance',v=>20+v)}`;
+  if(st===3)b=`<h2>Tes 5 disciplines Kaï</h2><p>Les Moines Kaï enseignent dix techniques ; tu en maîtrises cinq. Le livre te proposera souvent des choix réservés à une discipline : choisis-les avec soin. <span class="tcount">${T.disc.length}/5</span></p>
+  <div class="tdisc">${DISC.map(d=>`<button class="tdc" data-td="${esc(d)}" aria-pressed="${T.disc.includes(d)}"><b>${d}</b><span>${DDESC[d]}</span></button>`).join('')}</div>
+  ${T.disc.includes('Maîtrise des armes')?`<h3>Ton arme de prédilection</h3><p class="hint">0 Poignard, 1 Lance, 2 Masse d'armes, 3 Sabre, 4 Marteau de guerre, 5 et 7 Épée, 6 Hache, 8 Bâton, 9 Glaive.</p>${tGrid('ws')}${tRollRow('ws','Arme maîtrisée',v=>ARMES[v])}`:''}
+  <p class="hint">Conseil d'habitué : le Sixième Sens, la Chasse et la Guérison servent très souvent dans ce tome.</p>`;
+  if(st===4)b=`<h2>Ton équipement</h2><p>Tu pars avec une tunique et une cape vertes de Seigneur Kaï, une <b>Hache</b>, un <b>Sac à Dos</b> avec un <b>Repas</b>, et la <b>Carte</b> sauvée des ruines (Objet spécial).</p>
+  ${tGrid('gold')}${tRollRow('gold','Couronnes d\'or dans ta bourse',v=>v)}
+  <p>Dans les ruines, tu trouves aussi un objet au hasard : 1 Épée, 2 Casque, 3 Deux Repas, 4 Cotte de mailles, 5 Masse d'armes, 6 Potion de Guérison, 7 Bâton, 8 Lance, 9 Douze Couronnes, 0 Glaive.</p>
+  ${tGrid('item')}${tRollRow('item','Objet trouvé',v=>DEPART[v]+' ('+itemEffect(DEPART[v])+')')}
+  <div class="tbox"><b>Ce que tu peux porter</b><ul><li>2 armes au plus.</li><li>8 objets dans le Sac à Dos, Repas compris.</li><li>50 Couronnes dans la bourse.</li><li>Les Objets spéciaux se portent à part (casque, carte, bijoux…).</li></ul></div>`;
+  if(st===5)b=`<h2>Comment se passe un combat</h2><p>Quand un ennemi apparaît, sa fiche s'affiche dans le texte avec un bouton <b>Combattre</b>.</p>
+  <ol class="tsteps"><li><b>Quotient d'attaque</b> = ton Habileté − celle de l'ennemi. Exemple : 15 contre un Glok à 9, quotient +6.</li><li>À chaque <b>assaut</b>, on tire un chiffre. La Table des coups portés du livre, croisée avec le quotient, donne les points d'Endurance perdus par chacun.</li><li>On recommence jusqu'à ce que l'un tombe à zéro. Le livre permet parfois de <b>fuir</b> : tu encaisses alors un dernier coup sans en porter.</li></ol>
+  <div class="tbox"><b>Les bonus que la liseuse calcule pour toi</b><ul><li>Puissance psychique : +2 (à cocher, certains monstres y sont insensibles).</li><li>Maîtrise des armes : +2 si tu as la bonne arme.</li><li>Sans arme : −4.</li></ul></div>
+  <p><b>Repas :</b> quand le livre te demande de manger, utilise un Repas ou perds 3 points d'Endurance (sauf avec la Chasse). Un bouton apparaît dans ces paragraphes.</p>`;
+  if(st===6){const h=heroFrom(T);b=`<h2>Ton Seigneur Kaï est prêt</h2><div class="trecap"><div class="stat"><label>Habileté</label><div class="v">${h.cs}</div></div><div class="stat"><label>Endurance</label><div class="v">${h.endMax}</div></div></div>
+  <div class="tbox"><b>Disciplines</b><p>${h.disc.map(d=>d==='Maîtrise des armes'?d+' ('+esc(h.ws)+')':d).join(', ')}</p><b>Armes</b><p>${h.weapons.filter(Boolean).join(', ')}</p><b>Sac à Dos</b><p>${h.meals} Repas${h.pack.filter(Boolean).length?', '+h.pack.filter(Boolean).join(', '):''}</p><b>Objets spéciaux</b><p>${h.special.join(', ')}</p><b>Bourse</b><p>${h.gold} Couronnes</p></div>
+  <p>Tout est noté sur ta Feuille d'Aventure, que tu peux modifier à tout moment. Bonne chance, Loup Solitaire.</p>`}
+  const err=tNext();
+  tutoEl.innerHTML=`<div class="tcard"><div class="tdots">${STEPS.map((x,i)=>`<span class="${i<st?'done':i===st?'cur':''}" title="${x}"></span>`).join('')}<span class="tst">Étape ${st+1} sur ${STEPS.length} · ${STEPS[st]}</span></div>
+  <div class="tbody txt">${b}</div>
+  <div class="tnav">${st>0?'<button class="btn" data-tn="-1">← Précédent</button>':'<button class="btn" data-tn="x">Plus tard</button>'}<span class="terr">${err&&T.tried?esc(err):''}</span>
+  ${st<6?`<button class="btn pri" data-tn="1">Suivant →</button>`:`<button class="btn pri" data-tn="go">Commencer l'aventure</button>`}</div></div>`;
+}
+function heroFrom(T){const n=blank();n.cs=10+T.cs;n.endMax=20+T.end;n.gold=T.gold;n.disc=[...T.disc];n.ws=T.disc.includes('Maîtrise des armes')&&T.ws!==null?ARMES[T.ws]:'';
+  const it=DEPART[T.item];
+  if(/Glaive|Épée|Masse|Bâton|Lance/.test(it))n.weapons[1]=it;else if(it==='Casque'){n.special.push('Casque (+2 End.)');n.endMax+=2}else if(it==='Cotte de mailles'){n.special.push('Cotte de mailles (+4 End.)');n.endMax+=4}else if(it==='Deux Repas')n.meals+=2;else if(it==='Potion de Guérison')n.pack=['Potion de Guérison (+4 End.)'];else n.gold+=12;
+  n.end=n.endMax;n.made=true;return n}
+tutoEl.addEventListener('click',e=>{if(!T)return;
+  const r=e.target.closest('[data-tr]');if(r){tRoll(r.dataset.tr);return}
+  const d=e.target.closest('[data-td]');if(d){const x=d.dataset.td,i=T.disc.indexOf(x);if(i>=0)T.disc.splice(i,1);else if(T.disc.length<5)T.disc.push(x);else toast('5 disciplines au maximum');renderTuto();return}
+  const n=e.target.closest('[data-tn]');if(!n)return;const v=n.dataset.tn;
+  if(v==='x'){closeTuto();return}
+  if(v==='-1'){T.st--;T.tried=false;renderTuto();tutoEl.querySelector('.tcard').scrollTop=0;return}
+  if(v==='1'){if(tNext()){T.tried=true;renderTuto();return}T.st++;T.tried=false;renderTuto();tutoEl.querySelector('.tcard').scrollTop=0;return}
+  if(v==='go'){S.sheet=heroFrom(T);closeTuto();const N=nav();if(B){N.path=[0];N.cur=0;N.visited={};N.fought={}}save();renderSheet();renderFight();if(B)go(1,{heal:false});toast('Bonne chance, Loup Solitaire !')}
+});
+addEventListener('keydown',e=>{if(T&&e.key==='Escape')closeTuto()},true);
+
+/* ---------- Table de Hasard ---------- */
+let lastHit=-1;
+function roll(){const a=new Uint32Array(1);crypto.getRandomValues(a);const k=a[0]%100;lastHit=k;const v=HASARD[Math.floor(k/10)][k%10];renderDice(v);return v}
+function renderDice(v){
+  $('#p-dice').innerHTML=`<h2>Table de Hasard</h2><div class="big">${v===undefined?'·':v}</div>
+  <div class="grid10">${HASARD.flat().map((x,i)=>`<span class="${i===lastHit?'hit':''}">${x}</span>`).join('')}</div>
+  <button class="btn pri" id="dRoll" style="width:100%">Pointer le crayon au hasard</button><p class="hint">La table du livre, avec un tirage vraiment aléatoire.</p>`;
+  $('#dRoll').onclick=()=>roll();
+}
+
+/* ---------- Combat ---------- */
+function startFight(f){S.fight={name:f.name,cs:f.cs,end:f.end,end0:f.end,mod:0,psy:S.sheet.disc.includes('Puissance psychique'),log:[],sec:nav().cur};save();renderFight();openDrawer('fight');if(innerWidth>900)tab('fight')}
+function myCS(F){const sh=S.sheet;const ws=sh.disc.includes('Maîtrise des armes')&&sh.ws&&sh.weapons.some(w=>norm(w).includes(norm(sh.ws)));const unarmed=!sh.weapons.some(w=>w.trim());
+  return{v:sh.cs+(F.psy?2:0)+(ws?2:0)+(unarmed?-4:0)+(+F.mod||0),ws,unarmed}}
+function renderFight(){
+  const el=$('#p-fight'),F=S.fight,sh=S.sheet;
+  if(!F){el.innerHTML=`<h2>Combat</h2><p class="hint">Touche « Combattre » sur la fiche d'un ennemi dans le texte, ou saisis-le ici.</p>
+  <div class="slots" style="margin-top:10px"><input id="fN" placeholder="Nom de l'ennemi"><div class="row"><input id="fC" class="grow" inputmode="numeric" placeholder="Habileté"><input id="fE" class="grow" inputmode="numeric" placeholder="Endurance"></div><button class="btn pri" id="fGo">Engager le combat</button></div>`;
+  $('#fGo').onclick=()=>{const c=+$('#fC').value,e=+$('#fE').value;if(!c||!e)return toast('Indique Habileté et Endurance');startFight({name:$('#fN').value||'Ennemi',cs:c,end:e})};return}
+  const me=myCS(F),q=me.v-F.cs,over=F.end<=0||sh.end<=0;
+  el.innerHTML=`<h2>Combat contre ${esc(F.name)}</h2>
+  <div class="vs"><div class="stat"><label>Vous</label><div class="v">${sh.end}</div><div class="bar"><i style="width:${sh.endMax?sh.end/sh.endMax*100:0}%"></i></div><p class="hint">Hab. ${me.v}</p></div>
+  <div class="q">${q>0?'+':''}${q}<small>quotient</small></div>
+  <div class="stat"><label>${esc(F.name)}</label><div class="v">${Math.max(0,F.end)}</div><div class="bar low"><i style="width:${Math.max(0,F.end)/F.end0*100}%"></i></div><p class="hint">Hab. ${F.cs}</p></div></div>
+  <div class="mods"><label><input type="checkbox" id="mPsy" ${F.psy?'checked':''} ${sh.disc.includes('Puissance psychique')?'':'disabled'}> Puissance psychique (+2)</label>
+  ${me.ws?'<label><input type="checkbox" checked disabled> Maîtrise des armes (+2)</label>':''}${me.unarmed?'<label><input type="checkbox" checked disabled> Sans arme (−4)</label>':''}
+  <label>Autre modificateur <input id="mMod" class="fld" style="width:5em;min-height:36px" inputmode="numeric" value="${F.mod||0}"></label></div>
+  ${over?(sh.end<=0?`<button class="end lose dead" data-dead style="margin-top:12px">Vous êtes mort.<small>Toucher pour recommencer l'aventure</small></button>`:`<div class="end win" style="margin-top:12px">${esc(F.name)} est vaincu !</div>`):
+  `<div class="row" style="margin-top:12px"><button class="btn red grow" id="fHit">Assaut</button><button class="btn" id="fFlee">Fuir</button></div>`}
+  <ol class="log">${F.log.map(l=>`<li><span>#${l.i}</span><span class="r">${l.r}</span><span>${l.t}</span></li>`).reverse().join('')}</ol>
+  <button class="btn" id="fEnd" style="width:100%;margin-top:10px">${over?'Fermer':'Abandonner le suivi'}</button>`;
+  $('#mPsy').onchange=e=>{F.psy=e.target.checked;save();renderFight()};
+  $('#mMod').onchange=e=>{F.mod=parseInt(e.target.value)||0;save();renderFight()};
+  $('#fEnd').onclick=()=>{S.fight=null;save();renderFight()};
+  const fl=$('#fFlee');if(fl)fl.onclick=()=>assault(true);
+  const hi=$('#fHit');if(hi)hi.onclick=()=>assault(false);
+}
+function assault(flee){
+  const F=S.fight,sh=S.sheet,r=roll(),q=myCS(F).v-F.cs,row=r===0?9:r-1,c=col(q);
+  const e=flee?0:CRT_E[row][c],l=CRT_L[row][c];
+  if(e===K)F.end=0;else F.end-=e;
+  if(l===K)sh.end=0;else sh.end=Math.max(0,sh.end-l);
+  nav().fought[F.sec]=1;
+  const t=(flee?'Fuite : ':'')+(e===K?'ennemi tué sur le coup':`ennemi −${e}`)+', '+(l===K?'vous êtes tué':`vous −${l}`);
+  F.log.push({i:F.log.length+1,r,t});
+  save();renderFight();renderSheet();
+  if(F.end<=0)toast(F.name+' est vaincu');else if(sh.end<=0)toast('Vous êtes mort…');
+  if(flee&&sh.end>0){setTimeout(()=>{S.fight=null;save();renderFight()},1500)}
+}
+
+/* ---------- Chemin parcouru ---------- */
+function renderPath(){
+  const el=$('#p-path');if(!B){el.innerHTML='<p class="hint">Aucun livre ouvert.</p>';return}
+  const N=nav();const seen=Object.keys(N.visited).filter(k=>+k>0).length;
+  el.innerHTML=`<h2>Ton chemin (${N.path.length-1} étapes, ${seen} paragraphes lus sur ${B.max})</h2>
+  <div class="path">${N.path.map((p,i)=>`<button data-i="${i}" class="${i===N.path.length-1?'cur':''}">${p===0?'R':p}</button>`).join('')}</div>
+  <p class="hint">Touche une étape pour y revenir : la suite du chemin est oubliée.</p>
+  <button class="btn" id="pReset" style="width:100%;margin-top:10px">Recommencer le livre</button>`;
+  el.querySelector('.path').onclick=e=>{const b=e.target.closest('[data-i]');if(!b)return;N.path=N.path.slice(0,+b.dataset.i+1);N.cur=N.path[N.path.length-1];render();window.scrollTo({top:0});closeDrawer()};
+  $('#pReset').onclick=()=>{S.nav[B.id]={cur:0,path:[0],visited:{},fought:{}};render();closeDrawer()};
+}
+
+/* ---------- Barre du haut, clavier ---------- */
+$('#bBack').onclick=back;
+$('#bIntro').onclick=()=>B&&go(0,{heal:false});
+$('#fJump').onsubmit=e=>{e.preventDefault();const v=+$('#iJump').value;if(B&&v>=0&&v<=B.max){go(v,{heal:false});$('#iJump').value=''}else toast('Numéro hors du livre')};
+const setFs=v=>{S.fs=Math.min(26,Math.max(15,v));document.documentElement.style.setProperty('--fs',S.fs+'px');save()};
+$('#bA').onclick=()=>setFs(S.fs-1);$('#bAp').onclick=()=>setFs(S.fs+1);setFs(S.fs);
+addEventListener('keydown',e=>{if(!B||T||e.target.closest('input,textarea,select'))return;
+  if(e.key==='ArrowLeft'){back();return}
+  if(/^[1-9]$/.test(e.key)){const b=main.querySelectorAll('.ch')[+e.key-1];if(b)b.click()}});
+let tt;function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),2200)}
+
+/* ---------- Démarrage ---------- */
+renderSide();
+main.innerHTML='<div class="page"><p class="hint">Ouverture…</p></div>';
+idbGet().then(async v=>{if(v&&v.buf){try{B=await parseEpub(v.buf);start();return}catch(e){}}showLoad()});
+}
+</script>
+</body>
+</html>
