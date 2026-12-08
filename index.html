@@ -237,6 +237,17 @@ a.go{color:var(--red);text-decoration-style:wavy;text-decoration-thickness:1px}
 .rline span{position:absolute;right:max(12px,3vw);top:-25px;background:var(--gold);color:var(--paper);font:700 13px "Source Sans 3",sans-serif;border-radius:999px;padding:2px 10px}
 .mark{position:absolute;left:4px;right:4px;background:color-mix(in srgb,var(--gold) 24%,transparent);border-left:5px solid var(--gold);border-radius:0 8px 8px 0;pointer-events:none}
 @media(max-width:900px){.more{bottom:calc(74px + env(safe-area-inset-bottom,0px))}}
+
+.tts{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:-6px 0 18px}
+.tts #ttsB{min-width:9.5em;background:var(--goldbg);border-color:var(--gold);font-weight:700}
+.tts #ttsB.on{background:var(--kai2);border-color:var(--kai2);color:var(--onacc)}
+.ttsp{flex-basis:100%;display:grid;gap:10px;background:var(--goldbg);border-radius:14px;padding:12px 14px}
+.ttsp[hidden]{display:none}
+.ttsp label{display:flex;align-items:center;gap:10px;font-weight:600;font-size:15px}
+.ttsp select{flex:1;border:1px solid var(--line);border-radius:10px;background:var(--paper);padding:6px 8px}
+.ttsp input[type=range]{flex:1;accent-color:var(--kai2);min-height:36px}
+::highlight(tts){background-color:color-mix(in srgb,var(--gold) 38%,transparent)}
+.speaking{background:color-mix(in srgb,var(--gold) 22%,transparent);border-radius:6px}
 .mob{display:none}
 .scrim{display:none}
 @media(max-width:900px){
@@ -465,6 +476,48 @@ const idb=()=>new Promise((ok,ko)=>{const r=indexedDB.open('ls-liseuse',1);r.onu
 async function idbSet(v){try{const d=await idb();d.transaction('b','readwrite').objectStore('b').put(v,'last')}catch(e){}}
 async function idbGet(){try{const d=await idb();return await new Promise(ok=>{const q=d.transaction('b').objectStore('b').get('last');q.onsuccess=()=>ok(q.result);q.onerror=()=>ok(null)})}catch(e){return null}}
 
+
+/* ---------- Lecture à voix haute (voix de l'appareil, rien n'est envoyé en ligne) ---------- */
+const SY=('speechSynthesis' in window&&'SpeechSynthesisUtterance' in window)?window.speechSynthesis:null;
+S.tts=Object.assign({rate:1,voice:'',auto:false},S.tts||{});
+let VO=[];const TT={on:false,i:0,items:[],tok:0,sec:-1,u:null};
+function loadVoices(){VO=SY?SY.getVoices().filter(v=>/^fr/i.test(v.lang)):[];ttsFill()}
+const bestVoice=()=>VO.find(v=>v.name===S.tts.voice)||VO.find(v=>/fr[-_]FR/i.test(v.lang)&&/premium|enhanced|am[ée]lior|natural|google|siri/i.test(v.name))||VO.find(v=>/fr[-_]FR/i.test(v.lang))||VO[0]||null;
+function ttsFill(){const sel=$('#ttsVoice');if(!sel)return;const b=bestVoice();
+  sel.innerHTML=VO.length?VO.map(v=>`<option value="${esc(v.name)}"${b&&v.name===b.name?' selected':''}>${esc(v.name.replace(/\s*\(.*?\)\s*/g,' ').trim())} · ${esc(v.lang)}</option>`).join(''):'<option>Voix par défaut de l\'appareil</option>';
+  $('#ttsH').textContent=VO.length?'La lecture utilise les voix installées sur ton appareil. Sur iPhone, tu peux en télécharger de meilleures dans Réglages, Accessibilité, Contenu énoncé, Voix.':'Aucune voix française trouvée : la voix par défaut de l\'appareil sera utilisée.';
+  $('#ttsRate').value=S.tts.rate;$('#ttsRv').textContent='×'+(+S.tts.rate).toFixed(1)}
+function ttsItems(){const out=[],tx=main.querySelector('.txt');if(!tx)return out;
+  for(const el of tx.children){
+    if(el.tagName==='P'){const t=el.textContent,re=/[^.!?…]+[.!?…]*[\s»"”)]*/g;let m;while((m=re.exec(t))){if(m[0].trim().length>1)out.push({el,a:m.index,b:m.index+m[0].replace(/\s+$/,'').length,say:m[0]})}}
+    else if(el.tagName==='H3')out.push({el,say:el.textContent+'.'});
+    else if(el.classList.contains('foe')){const st=el.querySelectorAll('strong');out.push({el,say:`Ennemi : ${el.querySelector('b').textContent}. Habileté ${st[0]?st[0].textContent:''}, Endurance ${st[1]?st[1].textContent:''}.`})}
+  }return out}
+function ttsRange(it){const r=document.createRange(),w=document.createTreeWalker(it.el,NodeFilter.SHOW_TEXT);let pos=0,n,ok=0;
+  while((n=w.nextNode())){const L=n.nodeValue.length;if(!ok&&it.a<pos+L){r.setStart(n,it.a-pos);ok=1}if(ok&&it.b<=pos+L){r.setEnd(n,it.b-pos);return r}pos+=L}return ok?(r.setEndAfter(it.el.lastChild),r):null}
+function ttsMark(it){for(const e of main.querySelectorAll('.speaking'))e.classList.remove('speaking');if(window.CSS&&CSS.highlights)CSS.highlights.delete('tts');if(!it)return;
+  let rect;if(it.a!==undefined&&window.CSS&&CSS.highlights&&window.Highlight){const r=ttsRange(it);if(r){CSS.highlights.set('tts',new Highlight(r));rect=r.getBoundingClientRect()}}
+  if(!rect){it.el.classList.add('speaking');rect=it.el.getBoundingClientRect()}
+  const{H,Bm}=edges();if(rect.bottom>Bm-70||rect.top<H+8)scrollBy({top:rect.top-H-90,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'})}
+function ttsUI(){const b=$('#ttsB');if(!b)return;b.textContent=TT.on?'❚❚ Pause':TT.i>0?'▶ Reprendre':'▶ Écouter';b.classList.toggle('on',TT.on);b.setAttribute('aria-pressed',TT.on)}
+function ttsSpeak(i){const my=++TT.tok;if(i>=TT.items.length){TT.on=false;TT.i=0;ttsMark(null);ttsUI();const c=main.querySelector('.choices,.end');if(c)c.scrollIntoView({block:'nearest',behavior:'smooth'});return}
+  TT.i=i;const it=TT.items[i],u=new SpeechSynthesisUtterance(it.say.replace(/\s+/g,' ').trim()),v=bestVoice();
+  if(v){u.voice=v;u.lang=v.lang}else u.lang='fr-FR';u.rate=+S.tts.rate||1;
+  u.onend=()=>{if(my===TT.tok&&TT.on)ttsSpeak(i+1)};
+  u.onerror=e=>{if(my!==TT.tok||!TT.on)return;if(e.error==='not-allowed'){TT.on=false;ttsUI();toast('Touche « Écouter » pour lancer la voix');return}if(e.error!=='interrupted'&&e.error!=='canceled')ttsSpeak(i+1)};
+  TT.u=u;ttsMark(it);SY.speak(u)}
+function ttsPlay(i){if(!SY)return;TT.items=ttsItems();TT.tok++;SY.cancel();if(!TT.items.length)return;TT.on=true;ttsUI();ttsSpeak(Math.min(i||0,TT.items.length-1))}
+function ttsPause(){if(!SY)return;TT.on=false;TT.tok++;SY.cancel();ttsUI()}
+function ttsAfterRender(n,was){if(!SY)return;const same=n===TT.sec;TT.sec=n;ttsFill();
+  const b=$('#ttsB');b.onclick=()=>{if(TT.on){S.tts.auto=false;ttsPause()}else{S.tts.auto=true;ttsPlay(TT.i)}save()};
+  $('#ttsC').onclick=()=>{const p=$('#ttsP');p.hidden=!p.hidden};
+  $('#ttsVoice').onchange=e=>{S.tts.voice=e.target.value;save();if(TT.on)ttsPlay(TT.i)};
+  $('#ttsRate').oninput=e=>{S.tts.rate=+e.target.value;$('#ttsRv').textContent='×'+S.tts.rate.toFixed(1);save()};
+  $('#ttsRate').onchange=()=>{if(TT.on)ttsPlay(TT.i)};
+  if(same){if(was)ttsPlay(TT.i);else ttsUI()}
+  else{TT.i=0;if(S.tts.auto&&n>0&&!T)ttsPlay(0);else{ttsPause();ttsMark(null)}}}
+if(SY){loadVoices();if(SY.addEventListener)SY.addEventListener('voiceschanged',loadVoices);else SY.onvoiceschanged=loadVoices;addEventListener('pagehide',()=>SY.cancel())}
+
 /* ---------- Rendu de la page ---------- */
 const main=$('#main');
 function showLoad(msg){
@@ -486,13 +539,13 @@ function start(){if(!S.sheet.made&&!T)setTimeout(openTuto,300);$('#ttl').textCon
 let LOCKED={};const o_delay=350;
 const pick=(n,o)=>{if(LOCKED[n]){toast('Choix réservé à la discipline '+LOCKED[n]);return}go(n,o)};
 function render(){
-  LOCKED={};
+  LOCKED={};const ttsWas=TT.on;
   const N=nav(),n=N.cur,s=B.secs[n],sh=S.sheet;
   if(!s){N.cur=0;return render()}
   N.visited[n]=1;N.gold=N.gold||{};
   if(n>0&&sh.made&&s.gains.length&&!N.gold[n]){const want=s.gains.reduce((a,b)=>a+b,0),add=Math.min(want,50-sh.gold);sh.gold+=add;N.gold[n]={a:add,w:want};
     setTimeout(()=>{toast(add<want?`+${add} Couronnes (bourse pleine, ${want-add} laissées)`:`+${add} Couronnes dans ta bourse`);renderSheet()},o_delay)}
-  let h=`<article class="page"><div class="num">${n===0?'<span class="intro">Avant de partir</span>':`<span class="stone">${n}</span><small>paragraphe<br>sur ${B.max}</small>`}</div><div class="txt">`;
+  let h=`<article class="page"><div class="num">${n===0?'<span class="intro">Avant de partir</span>':`<span class="stone">${n}</span><small>paragraphe<br>sur ${B.max}</small>`}</div>${SY?`<div class="tts"><button class="btn sm" id="ttsB"></button><button class="btn sm" id="ttsC">Voix et vitesse</button><div class="ttsp" id="ttsP" hidden><label>Voix <select class="fld" id="ttsVoice"></select></label><label>Vitesse <input type="range" id="ttsRate" min="0.7" max="1.5" step="0.1"><b id="ttsRv"></b></label><p class="hint" id="ttsH"></p></div></div>`:''}<div class="txt">`;
   if(n===0&&B.cover)h+=`<figure><img src="${B.cover}" alt="Couverture" style="max-height:340px"></figure>`;
   for(const b of s.blocks){
     if(b.img)h+=`<figure><img src="${b.img}" alt="" loading="lazy"></figure>`;
@@ -523,6 +576,7 @@ function render(){
   else h+=`<div class="end lose">Votre aventure s'arrête ici.<div class="row" style="justify-content:center;margin-top:12px"><button class="btn" id="bRestart">Recommencer au 1</button><button class="btn" id="bUndo">Revenir au choix précédent</button></div></div>`;
   h+='</article>';
   main.innerHTML=h;
+  ttsAfterRender(n,ttsWas);
   $('#bBack').disabled=N.log[N.pos].p<0;
   const r=$('#bRestart');if(r)r.onclick=restart;
   const u=$('#bUndo');if(u)u.onclick=back;
@@ -609,7 +663,7 @@ const DDESC={'Camouflage':'Te fondre dans le paysage pour échapper aux regards,
 const tutoEl=document.createElement('div');tutoEl.className='tuto';tutoEl.setAttribute('role','dialog');tutoEl.setAttribute('aria-modal','true');tutoEl.setAttribute('aria-label','Création du personnage');document.body.appendChild(tutoEl);
 let T=null;
 const STEPS=['Bienvenue','Habileté','Endurance','Disciplines','Équipement','Combat','Prêt'];
-function openTuto(){T={st:0,cs:null,end:null,gold:null,item:null,ws:null,disc:[],anim:null};tutoEl.classList.add('on');document.body.style.overflow='hidden';closeDrawer();renderTuto()}
+function openTuto(){ttsPause();T={st:0,cs:null,end:null,gold:null,item:null,ws:null,disc:[],anim:null};tutoEl.classList.add('on');document.body.style.overflow='hidden';closeDrawer();renderTuto()}
 function closeTuto(){T=null;tutoEl.classList.remove('on');document.body.style.overflow=''}
 function tGrid(k){return `<div class="grid10 tg">${HASARD.flat().map((x,i)=>`<span class="${T.anim&&T.anim.k===k&&T.anim.i===i?'hit':''}">${x}</span>`).join('')}</div>`}
 function tRoll(k){if(T.anim&&T.anim.run)return;const a=new Uint32Array(1);crypto.getRandomValues(a);const fin=a[0]%100;
