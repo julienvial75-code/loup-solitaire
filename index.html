@@ -156,7 +156,8 @@ a.go{color:var(--red);text-decoration-style:wavy;text-decoration-thickness:1px}
 .ch .k{border:1px solid rgba(255,235,190,.5);color:var(--woodtx);border-radius:50%;width:28px;height:28px;display:grid;place-items:center;padding:0}
 .ch .n{font:400 30px Almendra,serif;color:#ffd77a}
 .ch .why{color:#ffc9b5}
-.ch.locked{filter:saturate(.3);opacity:.7}
+.ch.locked{filter:saturate(.3);opacity:.7;cursor:not-allowed}
+.ch.locked:hover{transform:none}
 .ch.seen .n::after{color:#c9f09a}
 .end.win{background:var(--goldbg);color:var(--gold);font-family:Almendra,serif;font-size:22px;border-radius:14px}
 .end.lose{border-radius:14px}
@@ -193,6 +194,9 @@ a.go{color:var(--red);text-decoration-style:wavy;text-decoration-thickness:1px}
 .log li{background:var(--goldbg)}
 .path button{background:var(--goldbg);border-radius:50%;border:0;font:400 16px Almendra,serif;width:44px;height:44px}
 .path button.cur{background:var(--kai2);color:var(--onacc)}
+.path button.off{opacity:.5}
+.path{align-items:center}
+.fork{flex-basis:100%;font:italic 15px "EB Garamond",serif;color:var(--mut);margin-top:6px}
 @media(max-width:600px){.page::before,.page::after{width:76px;height:76px;background-size:contain}.ch{font-size:17px}.choices{padding-left:16px}.choices::before{width:7px;left:3px}}
 .tuto{display:none;position:fixed;inset:0;z-index:60;background:rgba(18,28,10,.66);backdrop-filter:blur(3px);padding:max(12px,3vh) 12px;overflow:auto}
 .tuto.on{display:grid;place-items:start center}
@@ -329,7 +333,8 @@ let S={sheet:blank(),nav:{},fs:19,fight:null};
 try{const v=JSON.parse(localStorage.getItem(KEY));if(v&&v.sheet)S=Object.assign(S,v)}catch(e){}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
 let B=null;// livre analysé
-const nav=()=>{const id=B?B.id:'_';return S.nav[id]||(S.nav[id]={cur:0,path:[0],visited:{},fought:{}})};
+const fresh=()=>({cur:0,log:[{n:0,p:-1}],pos:0,visited:{},fought:{}});
+const nav=()=>{const id=B?B.id:'_';const N=S.nav[id]||(S.nav[id]=fresh());if(!N.log){N.log=(N.path||[0]).map((n,i)=>({n,p:i-1}));N.pos=N.log.length-1;delete N.path}return N};
 
 /* ---------- Lecture du fichier EPUB (zip natif) ---------- */
 function zipIndex(buf){
@@ -396,7 +401,7 @@ async function parseEpub(buf){
   if(max<20)throw new Error('Je n\'ai pas trouvé de paragraphes numérotés dans ce livre ('+max+').');
   const lens=lines.filter(l=>l.text).map(l=>l.text.length).sort((a,b)=>a-b);
   const typ=lens[Math.floor(lens.length*.85)]||60;
-  const out={};for(let i=0;i<=max;i++)out[i]=build(secs[i]||[],typ,max);
+  const out={};for(let i=0;i<=max;i++)out[i]=build(secs[i]||[],typ,max);for(let i=1;i<=max;i++)goldScan(out[i]);
   let cover=null;for(const f in Z)if(/cover\.(jpe?g|png)$/i.test(f)){const u=await zipRead(buf,Z[f]);cover=URL.createObjectURL(new Blob([u]));break}
   return{id:norm(title).replace(/[^a-z0-9]+/g,'-').slice(0,60),title:title.trim(),max,secs:out,cover};
 }
@@ -437,7 +442,12 @@ function build(lines,typ,max){
   return{blocks,choices,dice:/table\s+de\s+hasard/i.test(all),meal:/\b(prendre|manger)\b[^.]{0,40}\bRepas\b|\bRepas\b[^.]{0,40}\b(manger|obligatoire)/i.test(all),
     loss:[...all.matchAll(/perd(?:ez|re)\s+(\d+)\s+points?\s+d'ENDURANCE/gi)].map(x=>+x[1]),
     gain:[...all.matchAll(/(?:gagn|r[ée]cup[ée]r|ajout)\w*\s+(\d+)\s+points?\s+d'ENDURANCE/gi)].map(x=>+x[1]),
-    gold:/Couronnes?/i.test(all)};
+    gains:[],costs:[]};
+}
+function goldScan(sec){const all=sec.blocks.map(b=>b.t||'').join(' ');const seen={};
+  for(const m of all.matchAll(/(\d+)\s+(?:Couronnes?|Pi[èe]ces?\s+d.Or)/gi)){const v=+m[1],ctx=all.slice(Math.max(0,m.index-70),m.index);
+    const cost=/exige|somme de|prix|pa[iy]e|co[uû]te|donner|verse/i.test(ctx);const k=(cost?'c':'g')+v;if(seen[k])continue;seen[k]=1;(cost?sec.costs:sec.gains).push(v)}
+  return sec
 }
 
 /* ---------- Stockage du livre dans le navigateur ---------- */
@@ -463,10 +473,15 @@ $('#file').onchange=e=>{const f=e.target.files[0];if(f)openFile(f);e.target.valu
 
 function start(){if(!S.sheet.made&&!T)setTimeout(openTuto,300);$('#ttl').textContent=B.title.replace(/\s*\(.*$/,'').replace(/\s+-\s+.*$/,'');render();renderSide()}
 
+let LOCKED={};const o_delay=350;
+const pick=(n,o)=>{if(LOCKED[n]){toast('Choix réservé à la discipline '+LOCKED[n]);return}go(n,o)};
 function render(){
+  LOCKED={};
   const N=nav(),n=N.cur,s=B.secs[n],sh=S.sheet;
   if(!s){N.cur=0;return render()}
-  N.visited[n]=1;
+  N.visited[n]=1;N.gold=N.gold||{};
+  if(n>0&&sh.made&&s.gains.length&&!N.gold[n]){const want=s.gains.reduce((a,b)=>a+b,0),add=Math.min(want,50-sh.gold);sh.gold+=add;N.gold[n]={a:add,w:want};
+    setTimeout(()=>{toast(add<want?`+${add} Couronnes (bourse pleine, ${want-add} laissées)`:`+${add} Couronnes dans ta bourse`);renderSheet()},o_delay)}
   let h=`<article class="page"><div class="num">${n===0?'<span class="intro">Avant de partir</span>':`<span class="stone">${n}</span><small>paragraphe<br>sur ${B.max}</small>`}</div><div class="txt">`;
   if(n===0&&B.cover)h+=`<figure><img src="${B.cover}" alt="Couverture" style="max-height:340px"></figure>`;
   for(const b of s.blocks){
@@ -481,6 +496,9 @@ function render(){
     const a=[];
     if(s.dice)a.push(`<button class="btn sm" id="qDice">Tirer un chiffre</button><span id="qDiceR" class="cnt"></span>`);
     if(s.meal)a.push(sh.disc.includes('Chasse')?`<span>Repas : la Chasse t'en dispense.</span>`:`<button class="btn sm" data-q="meal">Manger un Repas (${sh.meals})</button><button class="btn sm" data-q="hungry">Pas de Repas : −3</button>`);
+    const G=N.gold[n];
+    if(G)a.push(G.off?`<button class="btn sm" data-q="gold">Prendre ${G.w} Couronnes</button>`:`<span>${G.a?`+${G.a} Couronnes ajoutées (bourse ${sh.gold}/50)`:'Bourse pleine : rien ajouté'}</span>${G.a?'<button class="btn sm" data-q="ungold">Annuler</button>':''}`);
+    for(const x of s.costs)a.push(`<button class="btn sm" data-q="pay${x}">Payer ${x} Couronnes</button>`);
     for(const x of [...new Set(s.loss)])a.push(`<button class="btn sm" data-q="e-${x}">−${x} Endurance</button>`);
     for(const x of [...new Set(s.gain)])a.push(`<button class="btn sm" data-q="e+${x}">+${x} Endurance</button>`);
     if(a.length)h+=`<div class="acts"><strong>Actions</strong>${a.join('')}</div>`;
@@ -489,13 +507,13 @@ function render(){
   else if(s.choices.length){
     h+=`<div class="choices"><h2>Que faites-vous ?</h2>`+s.choices.map((c,i)=>{
       const need=DISC.find(d=>DISC_RX[d].test(c.lab)&&/ma[iî]trisez|poss[ée]dez|discipline/i.test(c.lab));
-      const lock=need&&!sh.disc.includes(need);
-      return `<button class="ch${lock?' locked':''}${N.visited[c.n]?' seen':''}" data-n="${c.n}"><span class="k">${i+1}</span><span>${esc(c.lab)}${lock?`<span class="why">Vous n'avez pas la discipline ${esc(need)}</span>`:''}</span><span class="n">${c.n}</span></button>`}).join('')+'</div>';
+      const lock=need&&!sh.disc.includes(need);if(lock)LOCKED[c.n]=need;
+      return `<button class="ch${lock?' locked':''}${N.visited[c.n]?' seen':''}" data-n="${c.n}"${lock?' disabled aria-disabled="true"':''}><span class="k">${i+1}</span><span>${esc(c.lab)}${lock?`<span class="why">Vous n'avez pas la discipline ${esc(need)}</span>`:''}</span><span class="n">${c.n}</span></button>`}).join('')+'</div>';
   }else if(n===B.max)h+=`<div class="end win">Mission accomplie, Seigneur Kaï ! Pense à noter ta Feuille d'Aventure pour le tome suivant.</div>`;
   else h+=`<div class="end lose">Votre aventure s'arrête ici.<div class="row" style="justify-content:center;margin-top:12px"><button class="btn" id="bRestart">Recommencer au 1</button><button class="btn" id="bUndo">Revenir au choix précédent</button></div></div>`;
   h+='</article>';
   main.innerHTML=h;
-  $('#bBack').disabled=N.path.length<2;
+  $('#bBack').disabled=N.log[N.pos].p<0;
   const r=$('#bRestart');if(r)r.onclick=restart;
   const u=$('#bUndo');if(u)u.onclick=back;
   const d=$('#qDice');if(d)d.onclick=()=>{const v=roll();$('#qDiceR').innerHTML=`→ <b>${v}</b>`};
@@ -506,23 +524,26 @@ function go(n,o={}){
   const N=nav();n=+n;if(!B.secs[n])return toast('Paragraphe introuvable');
   const sh=S.sheet;
   if(o.heal!==false&&n!==N.cur&&N.cur>0&&sh.disc.includes('Guérison')&&sh.end>0&&sh.end<sh.endMax&&!N.fought[N.cur]){sh.end++;toast('+1 Endurance (Guérison)')}
-  N.cur=n;if(o.push!==false)N.path.push(n);
+  N.cur=n;if(o.push!==false){let j=N.log.findIndex(x=>x.p===N.pos&&x.n===n);if(j<0){N.log.push({n,p:N.pos});j=N.log.length-1}N.pos=j}
   render();renderSheet();window.scrollTo({top:0});closeDrawer();
 }
-function restart(){const sh=S.sheet;sh.end=sh.endMax;S.fight=null;S.nav[B.id]={cur:0,path:[0],visited:{},fought:{}};save();renderFight();go(1,{heal:false});toast('Nouvelle tentative : Endurance restaurée')}
+function restart(){const sh=S.sheet;sh.end=sh.endMax;S.fight=null;S.nav[B.id]=fresh();save();renderFight();go(1,{heal:false});toast('Nouvelle tentative : Endurance restaurée')}
 document.addEventListener('click',e=>{if(B&&e.target.closest('[data-dead]'))restart()});
-function back(){const N=nav();if(N.path.length<2)return;N.path.pop();N.cur=N.path[N.path.length-1];render();window.scrollTo({top:0})}
+function back(){const N=nav(),q=N.log[N.pos].p;if(q<0)return;N.pos=q;N.cur=N.log[q].n;render();window.scrollTo({top:0})}
 
 main.addEventListener('click',e=>{
-  const a=e.target.closest('[data-n]');if(a){go(a.dataset.n,{heal:a.dataset.n!=='1'||nav().cur!==0});return}
+  const a=e.target.closest('[data-n]');if(a){pick(a.dataset.n,{heal:a.dataset.n!=='1'||nav().cur!==0});return}
   const f=e.target.closest('[data-foe]');if(f){startFight(JSON.parse(f.dataset.foe));return}
   const q=e.target.closest('[data-q]');if(q){const sh=S.sheet,k=q.dataset.q;
     if(k==='meal'){if(sh.meals>0){sh.meals--;toast('Repas mangé')}else{hurt(3);toast('Plus de Repas : −3 Endurance')}}
     else if(k==='hungry'){hurt(3);toast('−3 Endurance')}
+    else if(k==='ungold'){const G=nav().gold[nav().cur];sh.gold=Math.max(0,sh.gold-G.a);G.a=0;G.off=true;toast('Couronnes laissées sur place')}
+    else if(k==='gold'){const G=nav().gold[nav().cur],add=Math.min(G.w,50-sh.gold);sh.gold+=add;G.a=add;G.off=false;toast('+'+add+' Couronnes')}
+    else if(k.startsWith('pay')){const v=+k.slice(3);if(sh.gold<v)toast('Pas assez de Couronnes ('+sh.gold+')');else{sh.gold-=v;toast('−'+v+' Couronnes (reste '+sh.gold+')')}}
     else{const v=+k.slice(2);k[1]==='-'?hurt(v):heal(v);toast((k[1]==='-'?'−':'+')+v+' Endurance')}
     renderSheet();render()}
 });
-main.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches('a.go'))go(e.target.dataset.n)});
+main.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches('a.go'))pick(e.target.dataset.n)});
 const hurt=v=>{const sh=S.sheet;sh.end=Math.max(0,sh.end-v);if(sh.end===0)toast('Votre Endurance tombe à zéro…');save()};
 const heal=v=>{const sh=S.sheet;sh.end=Math.min(sh.endMax||99,sh.end+v);save()};
 
@@ -630,7 +651,7 @@ tutoEl.addEventListener('click',e=>{if(!T)return;
   if(v==='x'){closeTuto();return}
   if(v==='-1'){T.st--;T.tried=false;renderTuto();tutoEl.querySelector('.tcard').scrollTop=0;return}
   if(v==='1'){if(tNext()){T.tried=true;renderTuto();return}T.st++;T.tried=false;renderTuto();tutoEl.querySelector('.tcard').scrollTop=0;return}
-  if(v==='go'){S.sheet=heroFrom(T);closeTuto();const N=nav();if(B){N.path=[0];N.cur=0;N.visited={};N.fought={}}save();renderSheet();renderFight();if(B)go(1,{heal:false});toast('Bonne chance, Loup Solitaire !')}
+  if(v==='go'){S.sheet=heroFrom(T);closeTuto();const N=nav();if(B){S.nav[B.id]=fresh()}save();renderSheet();renderFight();if(B)go(1,{heal:false});toast('Bonne chance, Loup Solitaire !')}
 });
 addEventListener('keydown',e=>{if(T&&e.key==='Escape')closeTuto()},true);
 
@@ -688,12 +709,13 @@ function assault(flee){
 function renderPath(){
   const el=$('#p-path');if(!B){el.innerHTML='<p class="hint">Aucun livre ouvert.</p>';return}
   const N=nav();const seen=Object.keys(N.visited).filter(k=>+k>0).length;
-  el.innerHTML=`<h2>Ton chemin (${N.path.length-1} étapes, ${seen} paragraphes lus sur ${B.max})</h2>
-  <div class="path">${N.path.map((p,i)=>`<button data-i="${i}" class="${i===N.path.length-1?'cur':''}">${p===0?'R':p}</button>`).join('')}</div>
-  <p class="hint">Touche une étape pour y revenir : la suite du chemin est oubliée.</p>
+  const onWay={};for(let k=N.pos;k>=0;k=N.log[k].p)onWay[k]=1;
+  el.innerHTML=`<h2>Ton chemin (${N.log.length-1} étapes, ${seen} paragraphes lus sur ${B.max})</h2>
+  <div class="path">${N.log.map((x,i)=>`${i>0&&x.p!==i-1?`<span class="fork">↩ repris au ${N.log[x.p].n===0?'début':N.log[x.p].n}</span>`:''}<button data-i="${i}" class="${i===N.pos?'cur':onWay[i]?'':'off'}">${x.n===0?'R':x.n}</button>`).join('')}</div>
+  <p class="hint">Tout ton parcours est conservé, même après un retour en arrière. Touche une étape pour y revenir. Les étapes pâles sont celles d'une piste que tu as quittée.</p>
   <button class="btn" id="pReset" style="width:100%;margin-top:10px">Recommencer le livre</button>`;
-  el.querySelector('.path').onclick=e=>{const b=e.target.closest('[data-i]');if(!b)return;N.path=N.path.slice(0,+b.dataset.i+1);N.cur=N.path[N.path.length-1];render();window.scrollTo({top:0});closeDrawer()};
-  $('#pReset').onclick=()=>{S.nav[B.id]={cur:0,path:[0],visited:{},fought:{}};render();closeDrawer()};
+  el.querySelector('.path').onclick=e=>{const b=e.target.closest('[data-i]');if(!b)return;N.pos=+b.dataset.i;N.cur=N.log[N.pos].n;render();window.scrollTo({top:0});closeDrawer()};
+  $('#pReset').onclick=()=>{S.nav[B.id]=fresh();render();closeDrawer()};
 }
 
 /* ---------- Barre du haut, clavier ---------- */
