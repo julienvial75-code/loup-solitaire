@@ -248,6 +248,9 @@ a.go{color:var(--red);text-decoration-style:wavy;text-decoration-thickness:1px}
 .ttsp input[type=range]{flex:1;accent-color:var(--kai2);min-height:36px}
 ::highlight(tts){background-color:color-mix(in srgb,var(--gold) 38%,transparent)}
 .speaking{background:color-mix(in srgb,var(--gold) 22%,transparent);border-radius:6px}
+.maxr{display:flex;align-items:center;justify-content:center;gap:8px;margin-top:8px;font-size:14px;color:var(--mut)}
+.maxr span{white-space:nowrap}
+.maxr button{width:30px;height:30px;border-radius:50%;border:1px solid var(--line);background:var(--paper);font-weight:700;line-height:1}
 .mob{display:none}
 .scrim{display:none}
 @media(max-width:900px){
@@ -594,7 +597,7 @@ function go(n,o={}){
 }
 function restart(){const sh=S.sheet;sh.end=sh.endMax;S.fight=null;S.nav[B.id]=fresh();save();renderFight();go(1,{heal:false});toast('Nouvelle tentative : Endurance restaurée')}
 document.addEventListener('click',e=>{if(B&&e.target.closest('[data-dead]'))restart()});
-function revive(){const N=nav(),sh=S.sheet;if(sh.made&&sh.end<=0){sh.end=Math.max(1,Math.min(sh.endMax||1,N.endIn||1));delete N.fought[N.cur]}if(S.fight&&(sh.end<=0||S.fight.sec===N.cur)){S.fight=null}renderFight();renderSheet()}
+function revive(){const N=nav(),sh=S.sheet;if(sh.made&&sh.end<=0){sh.end=Math.max(1,N.endIn||1);delete N.fought[N.cur]}if(S.fight&&(sh.end<=0||S.fight.sec===N.cur)){S.fight=null}renderFight();renderSheet()}
 function back(){const N=nav(),q=N.log[N.pos].p;if(q<0)return;revive();N.pos=q;N.cur=N.log[q].n;N.endIn=S.sheet.end;render();window.scrollTo({top:0})}
 
 main.addEventListener('click',e=>{
@@ -611,7 +614,7 @@ main.addEventListener('click',e=>{
 });
 main.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches('a.go'))pick(e.target.dataset.n)});
 const hurt=v=>{const sh=S.sheet;sh.end=Math.max(0,sh.end-v);if(sh.end===0)toast('Votre Endurance tombe à zéro…');save()};
-const heal=v=>{const sh=S.sheet;sh.end=Math.min(sh.endMax||99,sh.end+v);save()};
+const heal=v=>{const sh=S.sheet;if(sh.end<(sh.endMax||99))sh.end=Math.min(sh.endMax||99,sh.end+v);save()};
 
 /* ---------- Barre latérale ---------- */
 const side=$('#side'),scrim=$('#scrim');
@@ -631,7 +634,8 @@ function renderSheet(){
   let h='';
   if(!sh.made)h+=`<div class="wiz"><h2>Pas encore de héros</h2><p class="hint" style="margin-bottom:10px">Le tutoriel te guide pas à pas : caractéristiques, disciplines Kaï, équipement et règles du combat.</p><button class="btn pri" id="bTuto" style="width:100%">Créer mon Seigneur Kaï</button></div>`;
   h+=`<div class="stats"><div class="stat"><label>Habileté</label><div class="v">${sh.cs}</div><div class="step"><button data-s="cs-">−</button><button data-s="cs+">+</button></div></div>
-  <div class="stat"><label>Endurance</label><div class="v">${sh.end}<small>/${sh.endMax}</small></div><div class="bar${low?' low':''}"><i style="width:${sh.endMax?Math.min(100,sh.end/sh.endMax*100):0}%"></i></div><div class="step"><button data-s="end-">−</button><button data-s="end+">+</button></div></div></div>
+  <div class="stat"><label>Endurance</label><div class="v">${sh.end}<small>/${sh.endMax}</small></div><div class="bar${low?' low':''}"><i style="width:${sh.endMax?Math.min(100,sh.end/sh.endMax*100):0}%"></i></div><div class="step"><button data-s="end-" aria-label="Endurance moins 1">−</button><button data-s="end+" aria-label="Endurance plus 1">+</button></div>
+  <div class="maxr"><button data-s="max-" aria-label="Total de départ moins 1">−</button><span>Total <b>${sh.endMax}</b></span><button data-s="max+" aria-label="Total de départ plus 1">+</button></div>${sh.end>sh.endMax?`<p class="hint">+${sh.end-sh.endMax} au-dessus du total (objet)</p>`:''}</div></div>
   <div class="blk"><h2>Disciplines Kaï</h2><div class="chips">${DISC.map(d=>`<button class="chip" data-d="${esc(d)}" aria-pressed="${sh.disc.includes(d)}">${d}${d==='Maîtrise des armes'&&sh.ws&&sh.disc.includes(d)?' ('+esc(sh.ws)+')':''}</button>`).join('')}</div></div>
   <div class="blk"><h2>Armes (2 au plus)</h2><div class="slots">${sh.weapons.map((w,i)=>`<input data-f="weapons.${i}" value="${esc(w)}" placeholder="Arme ${i+1}" aria-label="Arme ${i+1}">`).join('')}</div></div>
   <div class="blk"><div class="row"><h2 class="grow">Couronnes d'or</h2><span class="cnt"><button class="btn sm" data-s="gold-">−</button><b>${sh.gold}</b><button class="btn sm" data-s="gold+">+</button></span></div><p class="hint">Bourse : 50 au plus.</p></div>
@@ -650,7 +654,7 @@ pS.addEventListener('click',e=>{
   if(t.id==='bNew'||t.id==='bTuto'){openTuto();return}
   const d=t.closest('[data-d]');if(d){const x=d.dataset.d,i=sh.disc.indexOf(x);if(i>=0)sh.disc.splice(i,1);else sh.disc.push(x);save();renderSheet();renderFight();if(B)render();return}
   const s=t.closest('[data-s]');if(s){const k=s.dataset.s;
-    if(k==='cs-')sh.cs--;if(k==='cs+')sh.cs++;if(k==='end-')sh.end=Math.max(0,sh.end-1);if(k==='end+')sh.end=Math.min(sh.endMax,sh.end+1);
+    if(k==='cs-')sh.cs--;if(k==='cs+')sh.cs++;if(k==='end-')sh.end=Math.max(0,sh.end-1);if(k==='end+')sh.end++;if(k==='max-'){sh.endMax=Math.max(1,sh.endMax-1)}if(k==='max+')sh.endMax++;
     if(k==='gold-')sh.gold=Math.max(0,sh.gold-1);if(k==='gold+')sh.gold=Math.min(50,sh.gold+1);
     if(k==='meals-')sh.meals=Math.max(0,sh.meals-1);if(k==='meals+'){if(sh.meals+sh.pack.filter(Boolean).length<8)sh.meals++;else toast('Sac à dos plein')}
     if(k==='spec+')sh.special.push('');
@@ -742,7 +746,7 @@ function renderFight(){
   $('#fGo').onclick=()=>{const c=+$('#fC').value,e=+$('#fE').value;if(!c||!e)return toast('Indique Habileté et Endurance');startFight({name:$('#fN').value||'Ennemi',cs:c,end:e})};return}
   const me=myCS(F),q=me.v-F.cs,over=F.end<=0||sh.end<=0;
   el.innerHTML=`<h2>Combat contre ${esc(F.name)}</h2>
-  <div class="vs"><div class="stat"><label>Vous</label><div class="v">${sh.end}</div><div class="bar"><i style="width:${sh.endMax?sh.end/sh.endMax*100:0}%"></i></div><p class="hint">Hab. ${me.v}</p></div>
+  <div class="vs"><div class="stat"><label>Vous</label><div class="v">${sh.end}</div><div class="bar"><i style="width:${sh.endMax?Math.min(100,sh.end/sh.endMax*100):0}%"></i></div><p class="hint">Hab. ${me.v}</p></div>
   <div class="q">${q>0?'+':''}${q}<small>quotient</small></div>
   <div class="stat"><label>${esc(F.name)}</label><div class="v">${Math.max(0,F.end)}</div><div class="bar low"><i style="width:${Math.max(0,F.end)/F.end0*100}%"></i></div><p class="hint">Hab. ${F.cs}</p></div></div>
   <div class="mods"><label><input type="checkbox" id="mPsy" ${F.psy?'checked':''} ${sh.disc.includes('Puissance psychique')?'':'disabled'}> Puissance psychique (+2)</label>
