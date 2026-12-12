@@ -588,12 +588,14 @@ function go(n,o={}){
   const N=nav();n=+n;if(!B.secs[n])return toast('Paragraphe introuvable');
   const sh=S.sheet;
   if(o.heal!==false&&n!==N.cur&&N.cur>0&&sh.disc.includes('Guérison')&&sh.end>0&&sh.end<sh.endMax&&!N.fought[N.cur]){sh.end++;toast('+1 Endurance (Guérison)')}
-  N.cur=n;if(o.push!==false){let j=N.log.findIndex(x=>x.p===N.pos&&x.n===n);if(j<0){N.log.push({n,p:N.pos});j=N.log.length-1}N.pos=j}
+  if(sh.end<=0)revive();
+  N.cur=n;N.endIn=sh.end;if(o.push!==false){let j=N.log.findIndex(x=>x.p===N.pos&&x.n===n);if(j<0){N.log.push({n,p:N.pos});j=N.log.length-1}N.pos=j}
   render();renderSheet();window.scrollTo({top:0});closeDrawer();
 }
 function restart(){const sh=S.sheet;sh.end=sh.endMax;S.fight=null;S.nav[B.id]=fresh();save();renderFight();go(1,{heal:false});toast('Nouvelle tentative : Endurance restaurée')}
 document.addEventListener('click',e=>{if(B&&e.target.closest('[data-dead]'))restart()});
-function back(){const N=nav(),q=N.log[N.pos].p;if(q<0)return;N.pos=q;N.cur=N.log[q].n;render();window.scrollTo({top:0})}
+function revive(){const N=nav(),sh=S.sheet;if(sh.made&&sh.end<=0){sh.end=Math.max(1,Math.min(sh.endMax||1,N.endIn||1));delete N.fought[N.cur]}if(S.fight&&(sh.end<=0||S.fight.sec===N.cur)){S.fight=null}renderFight();renderSheet()}
+function back(){const N=nav(),q=N.log[N.pos].p;if(q<0)return;revive();N.pos=q;N.cur=N.log[q].n;N.endIn=S.sheet.end;render();window.scrollTo({top:0})}
 
 main.addEventListener('click',e=>{
   const a=e.target.closest('[data-n]');if(a){pick(a.dataset.n,{heal:a.dataset.n!=='1'||nav().cur!==0});return}
@@ -778,7 +780,7 @@ function renderPath(){
   <div class="path">${N.log.map((x,i)=>`${i>0&&x.p!==i-1?`<span class="fork">↩ repris au ${N.log[x.p].n===0?'début':N.log[x.p].n}</span>`:''}<button data-i="${i}" class="${i===N.pos?'cur':onWay[i]?'':'off'}">${x.n===0?'R':x.n}</button>`).join('')}</div>
   <p class="hint">Tout ton parcours est conservé, même après un retour en arrière. Touche une étape pour y revenir. Les étapes pâles sont celles d'une piste que tu as quittée.</p>
   <button class="btn" id="pReset" style="width:100%;margin-top:10px">Recommencer le livre</button>`;
-  el.querySelector('.path').onclick=e=>{const b=e.target.closest('[data-i]');if(!b)return;N.pos=+b.dataset.i;N.cur=N.log[N.pos].n;render();window.scrollTo({top:0});closeDrawer()};
+  el.querySelector('.path').onclick=e=>{const b=e.target.closest('[data-i]');if(!b)return;revive();N.pos=+b.dataset.i;N.cur=N.log[N.pos].n;N.endIn=S.sheet.end;render();window.scrollTo({top:0});closeDrawer()};
   $('#pReset').onclick=()=>{S.nav[B.id]=fresh();render();closeDrawer()};
 }
 
