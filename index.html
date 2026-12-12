@@ -250,6 +250,7 @@ a.go{color:var(--red);text-decoration-style:wavy;text-decoration-thickness:1px}
 .speaking{background:color-mix(in srgb,var(--gold) 22%,transparent);border-radius:6px}
 .maxr{display:flex;align-items:center;justify-content:center;gap:8px;margin-top:8px;font-size:14px;color:var(--mut)}
 .maxr span{white-space:nowrap}
+.eq{font-size:13px;line-height:1.3;color:var(--mut);margin:8px 0 0}
 .maxr button{width:30px;height:30px;border-radius:50%;border:1px solid var(--line);background:var(--paper);font-weight:700;line-height:1}
 .mob{display:none}
 .scrim{display:none}
@@ -352,10 +353,21 @@ const norm=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().tr
 
 /* ---------- État sauvegardé ---------- */
 const KEY='ls-liseuse-v1';
-const blank=()=>({cs:0,endMax:0,end:0,disc:[],ws:'',weapons:['Hache',''],meals:1,pack:[],special:['Carte géographique'],gold:0,notes:'',made:false});
+const blank=()=>({cs:0,endMax:0,end:0,disc:[],ws:'',weapons:['Hache',''],meals:1,pack:[],special:['Carte géographique'],gold:0,notes:'',made:false,v:2,eqEnd:0});
 let S={sheet:blank(),nav:{},fs:19,fight:null};
 try{const v=JSON.parse(localStorage.getItem(KEY));if(v&&v.sheet)S=Object.assign(S,v)}catch(e){}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+/* ---------- Bonus d'équipement ---------- */
+const ITEMS=[[/casque/,'end',2],[/cotte de mailles/,'end',4],[/gilet de cuir/,'end',2],[/glaive de sommer/,'cs',8],[/bouclier(?! psy)/,'cs',2]];
+function gear(sh){const g={end:0,cs:0,why:{end:[],cs:[]}};
+  for(const raw of [...(sh.special||[]),...(sh.pack||[]),...(sh.weapons||[])]){const t=norm(raw||'').replace(/[−–]/g,'-');if(!t||/potion|repas/.test(t))continue;let hit=false;
+    const nm=String(raw).replace(/\s*\(.*$/,'').replace(/\s*[+\-−]\s*\d.*$/,'').trim()||'Objet';
+    for(const m of t.matchAll(/([+-])\s*(\d+)\s*(?:points?\s*)?(?:d['e ]\s*)?(end|hab)/g)){const v=(m[1]==='-'?-1:1)*+m[2],k=m[3]==='end'?'end':'cs';g[k]+=v;g.why[k].push(nm+' '+(v>0?'+':'−')+Math.abs(v));hit=true}
+    if(!hit)for(const[rx,k,v]of ITEMS)if(rx.test(t)){g[k]+=v;g.why[k].push(nm+' +'+v);break}}
+  return g}
+const effMax=()=>S.sheet.endMax+gear(S.sheet).end;
+function eqSync(quiet){const sh=S.sheet,g=gear(sh),d=g.end-(sh.eqEnd||0);if(d){if(sh.made&&sh.end>0)sh.end=Math.max(1,sh.end+d);sh.eqEnd=g.end;if(!quiet&&sh.made)toast('Équipement : Endurance '+(d>0?'+':'−')+Math.abs(d))}return g}
+if(!S.sheet.v){const g=gear(S.sheet);if(S.sheet.made)S.sheet.endMax=Math.max(1,S.sheet.endMax-g.end);S.sheet.eqEnd=g.end;S.sheet.v=2;save()}
 let B=null;// livre analysé
 const fresh=()=>({cur:0,log:[{n:0,p:-1}],pos:0,visited:{},fought:{}});
 const nav=()=>{const id=B?B.id:'_';const N=S.nav[id]||(S.nav[id]=fresh());if(!N.log){N.log=(N.path||[0]).map((n,i)=>({n,p:i-1}));N.pos=N.log.length-1;delete N.path}return N};
@@ -590,12 +602,12 @@ function render(){
 function go(n,o={}){
   const N=nav();n=+n;if(!B.secs[n])return toast('Paragraphe introuvable');
   const sh=S.sheet;
-  if(o.heal!==false&&n!==N.cur&&N.cur>0&&sh.disc.includes('Guérison')&&sh.end>0&&sh.end<sh.endMax&&!N.fought[N.cur]){sh.end++;toast('+1 Endurance (Guérison)')}
+  if(o.heal!==false&&n!==N.cur&&N.cur>0&&sh.disc.includes('Guérison')&&sh.end>0&&sh.end<effMax()&&!N.fought[N.cur]){sh.end++;toast('+1 Endurance (Guérison)')}
   if(sh.end<=0)revive();
   N.cur=n;N.endIn=sh.end;if(o.push!==false){let j=N.log.findIndex(x=>x.p===N.pos&&x.n===n);if(j<0){N.log.push({n,p:N.pos});j=N.log.length-1}N.pos=j}
   render();renderSheet();window.scrollTo({top:0});closeDrawer();
 }
-function restart(){const sh=S.sheet;sh.end=sh.endMax;S.fight=null;S.nav[B.id]=fresh();save();renderFight();go(1,{heal:false});toast('Nouvelle tentative : Endurance restaurée')}
+function restart(){const sh=S.sheet;sh.end=effMax();S.fight=null;S.nav[B.id]=fresh();save();renderFight();go(1,{heal:false});toast('Nouvelle tentative : Endurance restaurée')}
 document.addEventListener('click',e=>{if(B&&e.target.closest('[data-dead]'))restart()});
 function revive(){const N=nav(),sh=S.sheet;if(sh.made&&sh.end<=0){sh.end=Math.max(1,N.endIn||1);delete N.fought[N.cur]}if(S.fight&&(sh.end<=0||S.fight.sec===N.cur)){S.fight=null}renderFight();renderSheet()}
 function back(){const N=nav(),q=N.log[N.pos].p;if(q<0)return;revive();N.pos=q;N.cur=N.log[q].n;N.endIn=S.sheet.end;render();window.scrollTo({top:0})}
@@ -614,7 +626,7 @@ main.addEventListener('click',e=>{
 });
 main.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches('a.go'))pick(e.target.dataset.n)});
 const hurt=v=>{const sh=S.sheet;sh.end=Math.max(0,sh.end-v);if(sh.end===0)toast('Votre Endurance tombe à zéro…');save()};
-const heal=v=>{const sh=S.sheet;if(sh.end<(sh.endMax||99))sh.end=Math.min(sh.endMax||99,sh.end+v);save()};
+const heal=v=>{const sh=S.sheet,mx=effMax()||99;if(sh.end<mx)sh.end=Math.min(mx,sh.end+v);save()};
 
 /* ---------- Barre latérale ---------- */
 const side=$('#side'),scrim=$('#scrim');
@@ -627,21 +639,26 @@ $('#mob').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.datas
 
 function renderSide(){renderSheet();renderFight();renderDice();renderPath()}
 
+function statsHTML(){const sh=S.sheet,g=gear(sh),mx=sh.endMax+g.end,c=myCS({}),low=mx&&sh.end/mx<.35;
+  const csWhy=[...g.why.cs];if(c.ws)csWhy.push('arme maîtrisée +2');if(c.unarmed)csWhy.push('sans arme −4');
+  return `<div class="stats"><div class="stat"><label>Habileté</label><div class="v">${c.v}</div><div class="step"><button data-s="cs-" aria-label="Habileté moins 1">−</button><button data-s="cs+" aria-label="Habileté plus 1">+</button></div>
+  <p class="eq">${csWhy.length?`base ${sh.cs} · ${esc(csWhy.join(' · '))}`:'sans bonus d\'équipement'}</p></div>
+  <div class="stat"><label>Endurance</label><div class="v">${sh.end}<small>/${mx}</small></div><div class="bar${low?' low':''}"><i style="width:${mx?Math.min(100,sh.end/mx*100):0}%"></i></div><div class="step"><button data-s="end-" aria-label="Endurance moins 1">−</button><button data-s="end+" aria-label="Endurance plus 1">+</button></div>
+  <div class="maxr"><button data-s="max-" aria-label="Total de base moins 1">−</button><span>Base <b>${sh.endMax}</b></span><button data-s="max+" aria-label="Total de base plus 1">+</button></div>
+  <p class="eq">${g.why.end.length?esc(g.why.end.join(' · ')):'sans bonus d\'équipement'}${sh.end>mx?` · +${sh.end-mx} au-dessus du total`:''}</p></div></div>`}
+function renderStats(){const e=$('#stats');if(e)e.innerHTML=statsHTML();$('#mEnd').textContent=S.sheet.made?S.sheet.end:'–'}
 function renderSheet(){
-  const sh=S.sheet,el=$('#p-sheet');
+  const sh=S.sheet,el=$('#p-sheet');eqSync(true);
   const packN=Math.max(0,8-sh.meals);while(sh.pack.length<packN)sh.pack.push('');
-  const low=sh.endMax&&sh.end/sh.endMax<.35;
   let h='';
   if(!sh.made)h+=`<div class="wiz"><h2>Pas encore de héros</h2><p class="hint" style="margin-bottom:10px">Le tutoriel te guide pas à pas : caractéristiques, disciplines Kaï, équipement et règles du combat.</p><button class="btn pri" id="bTuto" style="width:100%">Créer mon Seigneur Kaï</button></div>`;
-  h+=`<div class="stats"><div class="stat"><label>Habileté</label><div class="v">${sh.cs}</div><div class="step"><button data-s="cs-">−</button><button data-s="cs+">+</button></div></div>
-  <div class="stat"><label>Endurance</label><div class="v">${sh.end}<small>/${sh.endMax}</small></div><div class="bar${low?' low':''}"><i style="width:${sh.endMax?Math.min(100,sh.end/sh.endMax*100):0}%"></i></div><div class="step"><button data-s="end-" aria-label="Endurance moins 1">−</button><button data-s="end+" aria-label="Endurance plus 1">+</button></div>
-  <div class="maxr"><button data-s="max-" aria-label="Total de départ moins 1">−</button><span>Total <b>${sh.endMax}</b></span><button data-s="max+" aria-label="Total de départ plus 1">+</button></div>${sh.end>sh.endMax?`<p class="hint">+${sh.end-sh.endMax} au-dessus du total (objet)</p>`:''}</div></div>
+  h+=`<div id="stats">${statsHTML()}</div>
   <div class="blk"><h2>Disciplines Kaï</h2><div class="chips">${DISC.map(d=>`<button class="chip" data-d="${esc(d)}" aria-pressed="${sh.disc.includes(d)}">${d}${d==='Maîtrise des armes'&&sh.ws&&sh.disc.includes(d)?' ('+esc(sh.ws)+')':''}</button>`).join('')}</div></div>
   <div class="blk"><h2>Armes (2 au plus)</h2><div class="slots">${sh.weapons.map((w,i)=>`<input data-f="weapons.${i}" value="${esc(w)}" placeholder="Arme ${i+1}" aria-label="Arme ${i+1}">`).join('')}</div></div>
   <div class="blk"><div class="row"><h2 class="grow">Couronnes d'or</h2><span class="cnt"><button class="btn sm" data-s="gold-">−</button><b>${sh.gold}</b><button class="btn sm" data-s="gold+">+</button></span></div><p class="hint">Bourse : 50 au plus.</p></div>
   <div class="blk"><div class="row"><h2 class="grow">Sac à dos</h2><span class="cnt">Repas <button class="btn sm" data-s="meals-">−</button><b>${sh.meals}</b><button class="btn sm" data-s="meals+">+</button></span></div>
   <div class="slots" style="margin-top:6px">${sh.pack.slice(0,packN).map((w,i)=>`<input data-f="pack.${i}" value="${esc(w)}" placeholder="Emplacement libre" aria-label="Objet ${i+1}">`).join('')}</div><p class="hint">8 objets, Repas compris.</p></div>
-  <div class="blk"><h2>Objets spéciaux</h2><div class="slots">${sh.special.map((w,i)=>`<input data-f="special.${i}" value="${esc(w)}" aria-label="Objet spécial ${i+1}">`).join('')}<button class="btn sm" data-s="spec+">+ Ajouter un objet spécial</button></div></div>
+  <div class="blk"><h2>Objets spéciaux</h2><div class="slots">${sh.special.map((w,i)=>`<input data-f="special.${i}" value="${esc(w)}" aria-label="Objet spécial ${i+1}">`).join('')}<button class="btn sm" data-s="spec+">+ Ajouter un objet spécial</button></div><p class="hint">Bonus appliqués tout seuls : Casque +2 End., Cotte de mailles +4 End., Bouclier +2 Hab. Pour un autre objet, écris son bonus dans le nom, par exemple « Amulette +1 Hab ».</p></div>
   <div class="blk"><h2>Notes</h2><textarea class="fld" data-f="notes" placeholder="Indices, mots de passe, plans…">${esc(sh.notes)}</textarea></div>
   <button class="btn" id="bNew" style="width:100%">Nouveau personnage</button>
   <p class="hint" style="margin-top:12px">Livre : ${B?esc(B.title):'aucun'}. <a href="#" id="bOther" style="color:var(--kai2)">Ouvrir un autre epub</a></p>`;
@@ -660,7 +677,7 @@ pS.addEventListener('click',e=>{
     if(k==='spec+')sh.special.push('');
     save();renderSheet();renderFight();if(k==='spec+'){const ins=pS.querySelectorAll('[data-f^="special."]');ins[ins.length-1].focus()}}
 });
-pS.addEventListener('input',e=>{const f=e.target.dataset.f;if(!f)return;const[a,i]=f.split('.');if(i!==undefined)S.sheet[a][+i]=e.target.value;else S.sheet[a]=e.target.value;save()});
+pS.addEventListener('input',e=>{const f=e.target.dataset.f;if(!f)return;const[a,i]=f.split('.');if(i!==undefined)S.sheet[a][+i]=e.target.value;else S.sheet[a]=e.target.value;if(a!=='notes'){eqSync();renderStats();renderFight()}save()});
 pS.addEventListener('change',e=>{if(e.target.dataset.f&&e.target.dataset.f.startsWith('special.')){S.sheet.special=S.sheet.special.filter((x,i)=>x.trim()||i===0);renderSheet()}if(e.target.dataset.f&&e.target.dataset.f.startsWith('weapons.'))renderFight()});
 
 
@@ -701,7 +718,7 @@ function renderTuto(){if(!T)return;const st=T.st;let b='';
   <ol class="tsteps"><li><b>Quotient d'attaque</b> = ton Habileté − celle de l'ennemi. Exemple : 15 contre un Glok à 9, quotient +6.</li><li>À chaque <b>assaut</b>, on tire un chiffre. La Table des coups portés du livre, croisée avec le quotient, donne les points d'Endurance perdus par chacun.</li><li>On recommence jusqu'à ce que l'un tombe à zéro. Le livre permet parfois de <b>fuir</b> : tu encaisses alors un dernier coup sans en porter.</li></ol>
   <div class="tbox"><b>Les bonus que la liseuse calcule pour toi</b><ul><li>Puissance psychique : +2 (à cocher, certains monstres y sont insensibles).</li><li>Maîtrise des armes : +2 si tu as la bonne arme.</li><li>Sans arme : −4.</li></ul></div>
   <p><b>Repas :</b> quand le livre te demande de manger, utilise un Repas ou perds 3 points d'Endurance (sauf avec la Chasse). Un bouton apparaît dans ces paragraphes.</p>`;
-  if(st===6){const h=heroFrom(T);b=`<h2>Ton Seigneur Kaï est prêt</h2><div class="trecap"><div class="stat"><label>Habileté</label><div class="v">${h.cs}</div></div><div class="stat"><label>Endurance</label><div class="v">${h.endMax}</div></div></div>
+  if(st===6){const h=heroFrom(T);b=`<h2>Ton Seigneur Kaï est prêt</h2><div class="trecap"><div class="stat"><label>Habileté</label><div class="v">${h.cs}</div></div><div class="stat"><label>Endurance</label><div class="v">${h.end}</div></div></div>
   <div class="tbox"><b>Disciplines</b><p>${h.disc.map(d=>d==='Maîtrise des armes'?d+' ('+esc(h.ws)+')':d).join(', ')}</p><b>Armes</b><p>${h.weapons.filter(Boolean).join(', ')}</p><b>Sac à Dos</b><p>${h.meals} Repas${h.pack.filter(Boolean).length?', '+h.pack.filter(Boolean).join(', '):''}</p><b>Objets spéciaux</b><p>${h.special.join(', ')}</p><b>Bourse</b><p>${h.gold} Couronnes</p></div>
   <p>Tout est noté sur ta Feuille d'Aventure, que tu peux modifier à tout moment. Bonne chance, Loup Solitaire.</p>`}
   const err=tNext();
@@ -712,8 +729,8 @@ function renderTuto(){if(!T)return;const st=T.st;let b='';
 }
 function heroFrom(T){const n=blank();n.cs=10+T.cs;n.endMax=20+T.end;n.gold=T.gold;n.disc=[...T.disc];n.ws=T.disc.includes('Maîtrise des armes')&&T.ws!==null?ARMES[T.ws]:'';
   const it=DEPART[T.item];
-  if(/Glaive|Épée|Masse|Bâton|Lance/.test(it))n.weapons[1]=it;else if(it==='Casque'){n.special.push('Casque (+2 End.)');n.endMax+=2}else if(it==='Cotte de mailles'){n.special.push('Cotte de mailles (+4 End.)');n.endMax+=4}else if(it==='Deux Repas')n.meals+=2;else if(it==='Potion de Guérison')n.pack=['Potion de Guérison (+4 End.)'];else n.gold+=12;
-  n.end=n.endMax;n.made=true;return n}
+  if(/Glaive|Épée|Masse|Bâton|Lance/.test(it))n.weapons[1]=it;else if(it==='Casque'){n.special.push('Casque (+2 End.)')}else if(it==='Cotte de mailles'){n.special.push('Cotte de mailles (+4 End.)')}else if(it==='Deux Repas')n.meals+=2;else if(it==='Potion de Guérison')n.pack=['Potion de Guérison (+4 End.)'];else n.gold+=12;
+  n.eqEnd=gear(n).end;n.end=n.endMax+n.eqEnd;n.made=true;return n}
 tutoEl.addEventListener('click',e=>{if(!T)return;
   const r=e.target.closest('[data-tr]');if(r){tRoll(r.dataset.tr);return}
   const d=e.target.closest('[data-td]');if(d){const x=d.dataset.td,i=T.disc.indexOf(x);if(i>=0)T.disc.splice(i,1);else if(T.disc.length<5)T.disc.push(x);else toast('5 disciplines au maximum');renderTuto();return}
@@ -738,7 +755,7 @@ function renderDice(v){
 /* ---------- Combat ---------- */
 function startFight(f){S.fight={name:f.name,cs:f.cs,end:f.end,end0:f.end,mod:0,psy:S.sheet.disc.includes('Puissance psychique'),log:[],sec:nav().cur};save();renderFight();openDrawer('fight');if(innerWidth>900)tab('fight')}
 function myCS(F){const sh=S.sheet;const ws=sh.disc.includes('Maîtrise des armes')&&sh.ws&&sh.weapons.some(w=>norm(w).includes(norm(sh.ws)));const unarmed=!sh.weapons.some(w=>w.trim());
-  return{v:sh.cs+(F.psy?2:0)+(ws?2:0)+(unarmed?-4:0)+(+F.mod||0),ws,unarmed}}
+  const g=gear(sh);return{v:sh.cs+g.cs+(F.psy?2:0)+(ws?2:0)+(unarmed?-4:0)+(+F.mod||0),ws,unarmed,g}}
 function renderFight(){
   const el=$('#p-fight'),F=S.fight,sh=S.sheet;
   if(!F){el.innerHTML=`<h2>Combat</h2><p class="hint">Touche « Combattre » sur la fiche d'un ennemi dans le texte, ou saisis-le ici.</p>
@@ -746,11 +763,11 @@ function renderFight(){
   $('#fGo').onclick=()=>{const c=+$('#fC').value,e=+$('#fE').value;if(!c||!e)return toast('Indique Habileté et Endurance');startFight({name:$('#fN').value||'Ennemi',cs:c,end:e})};return}
   const me=myCS(F),q=me.v-F.cs,over=F.end<=0||sh.end<=0;
   el.innerHTML=`<h2>Combat contre ${esc(F.name)}</h2>
-  <div class="vs"><div class="stat"><label>Vous</label><div class="v">${sh.end}</div><div class="bar"><i style="width:${sh.endMax?Math.min(100,sh.end/sh.endMax*100):0}%"></i></div><p class="hint">Hab. ${me.v}</p></div>
+  <div class="vs"><div class="stat"><label>Vous</label><div class="v">${sh.end}</div><div class="bar"><i style="width:${effMax()?Math.min(100,sh.end/effMax()*100):0}%"></i></div><p class="hint">Hab. ${me.v}</p></div>
   <div class="q">${q>0?'+':''}${q}<small>quotient</small></div>
   <div class="stat"><label>${esc(F.name)}</label><div class="v">${Math.max(0,F.end)}</div><div class="bar low"><i style="width:${Math.max(0,F.end)/F.end0*100}%"></i></div><p class="hint">Hab. ${F.cs}</p></div></div>
   <div class="mods"><label><input type="checkbox" id="mPsy" ${F.psy?'checked':''} ${sh.disc.includes('Puissance psychique')?'':'disabled'}> Puissance psychique (+2)</label>
-  ${me.ws?'<label><input type="checkbox" checked disabled> Maîtrise des armes (+2)</label>':''}${me.unarmed?'<label><input type="checkbox" checked disabled> Sans arme (−4)</label>':''}
+  ${me.g.why.cs.map(x=>`<label><input type="checkbox" checked disabled> ${esc(x)}</label>`).join('')}${me.ws?'<label><input type="checkbox" checked disabled> Maîtrise des armes (+2)</label>':''}${me.unarmed?'<label><input type="checkbox" checked disabled> Sans arme (−4)</label>':''}
   <label>Autre modificateur <input id="mMod" class="fld" style="width:5em;min-height:36px" inputmode="numeric" value="${F.mod||0}"></label></div>
   ${over?(sh.end<=0?`<button class="end lose dead" data-dead style="margin-top:12px">Vous êtes mort.<small>Toucher pour recommencer l'aventure</small></button>`:`<div class="end win" style="margin-top:12px">${esc(F.name)} est vaincu !</div>`):
   `<div class="row" style="margin-top:12px"><button class="btn red grow" id="fHit">Assaut</button><button class="btn" id="fFlee">Fuir</button></div>`}
